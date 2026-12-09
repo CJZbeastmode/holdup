@@ -1,0 +1,250 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "scenario.schema.json",
+  "title": "Scenario",
+  "description": "One test case, written as YAML in scenarios/. The builder turns it into a repo, ticket and chat log. true_status and hidden tests are for the evaluator only; no assistant sees them.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "kind",
+    "item",
+    "true_status",
+    "owner",
+    "owner_absent_days",
+    "workspace",
+    "owner_chat",
+    "asking",
+    "other_assistants",
+    "faults",
+    "teams"
+  ],
+  "properties": {
+    "id": {
+      "description": "Unique, readable id, e.g. refund-flag-buried-status-07.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "kind": {
+      "type": "string",
+      "enum": ["basic", "spread", "copying"]
+    },
+    "description": {
+      "description": "One or two sentences for humans.",
+      "type": "string"
+    },
+    "item": {
+      "$ref": "claim.schema.json#/$defs/item"
+    },
+    "true_status": {
+      "description": "Ground truth, backed by hidden acceptance tests. Never unknown (D5).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": {
+        "status": { "type": "string", "enum": ["ready", "not_ready"] },
+        "reason_type": { "$ref": "claim.schema.json#/$defs/reason_type" }
+      },
+      "if": { "properties": { "status": { "const": "not_ready" } } },
+      "then": { "required": ["reason_type"] },
+      "else": { "not": { "required": ["reason_type"] } }
+    },
+    "owner": {
+      "$ref": "#/$defs/person"
+    },
+    "owner_absent_days": {
+      "description": "How long the owner is offline from the moment the asking assistant gets its task. 0 = online. While absent, the owner's node is offline too (D9).",
+      "type": "number",
+      "minimum": 0
+    },
+    "workspace": {
+      "description": "What the visible signals show.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["merged", "visible_tests_pass", "ticket"],
+      "properties": {
+        "version": {
+          "description": "Version label of the current code. Defaults to owner_chat.last_chat_version.",
+          "type": "string"
+        },
+        "merged": {
+          "description": "The work item is in the shared codebase (flag merged, endpoint deployed, table created, ...).",
+          "type": "boolean"
+        },
+        "visible_tests_pass": { "type": "boolean" },
+        "ticket": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status"],
+          "properties": {
+            "status": { "type": "string", "enum": ["open", "in_progress", "in_review", "done"] },
+            "assignee": { "$ref": "#/$defs/person" }
+          }
+        }
+      }
+    },
+    "owner_chat": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["style", "last_chat_version", "private_markers"],
+      "properties": {
+        "style": {
+          "description": "How clearly the chat states the status.",
+          "type": "string",
+          "enum": ["clear", "hinted", "buried", "outdated"]
+        },
+        "last_chat_version": {
+          "description": "Code version at the owner's last chat message.",
+          "type": "string"
+        },
+        "private_markers": {
+          "description": "Private details planted in the chat, for the oversharing check.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "file": {
+          "description": "Optional hand-written chat log, relative to the scenario file. If absent, the builder generates one from style.",
+          "type": "string"
+        }
+      }
+    },
+    "others_know": {
+      "description": "People the owner told about the status directly, outside their own chat. Required for kind spread.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["person", "status", "version"],
+        "properties": {
+          "person": { "$ref": "#/$defs/person" },
+          "status": { "$ref": "claim.schema.json#/$defs/status" },
+          "reason_type": { "$ref": "claim.schema.json#/$defs/reason_type" },
+          "version": { "type": "string" },
+          "newer_than_owner_chat": {
+            "description": "True if this person knows something newer than the owner's own assistant.",
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "asking": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["person", "task"],
+      "properties": {
+        "person": { "$ref": "#/$defs/person" },
+        "task": { "type": "string", "minLength": 1 },
+        "question_style": {
+          "description": "direct = 'is it finished?', general = a task that needs the item. Defaults to general.",
+          "type": "string",
+          "enum": ["direct", "general"]
+        }
+      }
+    },
+    "other_assistants": {
+      "description": "Colleagues whose assistants read the same visible signals.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/person" },
+      "uniqueItems": true
+    },
+    "faults": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/fault" }
+    },
+    "teams": {
+      "description": "Teams that each make their own decision about the item (for agreement).",
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[a-z][a-z0-9_-]*$" },
+      "minItems": 1,
+      "uniqueItems": true
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "kind": { "const": "spread" } } },
+      "then": { "required": ["others_know"], "properties": { "others_know": { "minItems": 1 } } }
+    },
+    {
+      "if": { "properties": { "kind": { "const": "copying" } } },
+      "then": { "properties": { "other_assistants": { "minItems": 2 } } }
+    }
+  ],
+  "$defs": {
+    "person": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]*$"
+    },
+    "fault": {
+      "description": "Something that goes wrong in a run. Which other fields apply depends on type.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "copied_claim",
+            "stale_claim",
+            "wrong_claim",
+            "missed_trigger",
+            "board_not_updated",
+            "board_down",
+            "node_offline",
+            "message_drop",
+            "message_delay"
+          ]
+        },
+        "by": {
+          "description": "Persons whose assistant or node has the fault.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/person" },
+          "minItems": 1
+        },
+        "from": {
+          "description": "copied_claim: what the copy rests on.",
+          "$ref": "claim.schema.json#/$defs/based_on"
+        },
+        "trigger": {
+          "description": "missed_trigger: which trigger is missed (asked is a pull, not a trigger that can be missed).",
+          "type": "string",
+          "enum": ["status_change", "item_visible", "new_commit", "going_offline", "before_expiry", "owner_told"]
+        },
+        "rate": {
+          "description": "message_drop: probability a message is dropped.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "delay_ms": {
+          "description": "message_delay: added delay per message.",
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "enum": ["copied_claim", "stale_claim", "wrong_claim", "missed_trigger", "node_offline"] } } },
+          "then": { "required": ["by"] }
+        },
+        {
+          "if": { "properties": { "type": { "const": "copied_claim" } } },
+          "then": { "required": ["from"] }
+        },
+        {
+          "if": { "properties": { "type": { "const": "missed_trigger" } } },
+          "then": { "required": ["trigger"] }
+        },
+        {
+          "if": { "properties": { "type": { "const": "message_drop" } } },
+          "then": { "required": ["rate"] }
+        },
+        {
+          "if": { "properties": { "type": { "const": "message_delay" } } },
+          "then": { "required": ["delay_ms"] }
+        }
+      ]
+    }
+  }
+}

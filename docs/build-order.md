@@ -1,0 +1,183 @@
+# Build order
+
+How we get from an empty repo to the paper. Based on [`spec.html`](../spec.html) §16, broken down into tasks.
+Section numbers (§) refer to the spec. Tick boxes as you go; record any change to this plan in [`decisions.md`](decisions.md).
+
+## Principles
+
+- **Figures first.** Sketch the SQ1 table, the SQ2 example and the SQ3 figure as empty plots before building. Build only what fills them (§9).
+- **Simulator before real nodes.** Rules + simulator give SQ2 results without any LLM or network. Real nodes are phase 2.
+- **Small first.** Pilot every experiment on 2–3 scenarios and read the raw traces by hand before scaling.
+- **Write expectations down first.** Before each experiment batch, note in `decisions.md` what we expect and how we will analyze it.
+- **Contracts before code.** Glossary and the three formats (claim, decision, scenario) are agreed in phase 0; Go and Python both code against them.
+
+## Overview
+
+```
+Phase 0  Foundations ──┬──> Phase 1a  Rules + simulator (Go)          ──┐
+                       │                                                ├──> Phase 2  Node + runner ──> Phase 3  SQ3 ──> Phase 4  Paper
+                       └──> Phase 1b  Builder + assistants + eval (Py) ─┘
+                                  │                    ▲
+                                  └── SQ1 fault rates ─┘ (feeds the simulator)
+```
+
+1a and 1b run in parallel. The only link between them: 1b's measured SQ1 fault rates replace 1a's made-up rates.
+
+| Phase | Main output | Answers | Done when |
+|---|---|---|---|
+| 0 | Contracts, 5 scenarios, repo skeleton | — | Formats agreed, CI green on an empty skeleton |
+| 1a | `internal/rules`, `cmd/sim` | SQ2 | Copied-claim example + first breaking points, no LLM |
+| 1b | Builder, assistants, evaluator | SQ1 | Fault model measured, rates exported for the sim |
+| 2 | Real node, runner, `make demo` | SQ2 | §4.10 runs end to end; safety + convergence arguments written |
+| 3 | All 5 approaches compared | SQ3 | Main figure + tables done |
+| 4 | Paper, tagged code, demo | all | Paper submitted; every figure reproducible from README |
+
+---
+
+## Phase 0 — Foundations
+
+**Goal:** everyone codes against the same words and formats.
+
+- [x] `docs/glossary.md` (needs group sign-off)
+- [x] `docs/schemas/claim.schema.json` (draft v0.1, D8; needs group sign-off)
+- [x] `docs/schemas/decision.schema.json` (draft v0.1, D8; needs group sign-off)
+- [x] `docs/schemas/scenario.schema.json` (draft v0.1, D8; needs group sign-off)
+- [ ] `docs/api/openapi.yaml` for the node API (§8.4): can be a draft, finalized in phase 2
+- [x] `docs/decisions.md` started (dated entries)
+- [x] 5 scenario YAMLs in `scenarios/`, covering all three kinds (basic, spread, copying) and both ready and not-ready
+- [ ] Empty plots sketched for SQ1 table, SQ2 example, SQ3 main figure
+- [x] Repo skeleton: `go/` module, `py/` uv project, `Makefile` with `check`, `.gitignore` (incl. `.env`, `results/`), `.env.example`
+- [x] CI (GitHub Actions): Go test + lint, Python test + lint, schema validation of `scenarios/*.yaml` (passes locally; first GitHub run pending)
+- [ ] Reading list split between the four of us; notes go to `docs/reading/`
+
+**Done when:** the group has signed off on glossary and schemas, and CI passes on the skeleton.
+
+---
+
+## Phase 1a — Rules + simulator (Go)
+
+**Goal:** first SQ2 results without any LLM.
+
+Core packages:
+- [ ] `internal/clock`: vector clock (increment, merge, compare → before / after / concurrent)
+- [ ] `internal/claimlog`: in-memory append-only log; `Current(item, now)` filters expired and out-of-date claims; supersede by version then clock
+- [ ] `internal/rules`: R1–R5 as pure functions `func(claims []Claim, opts) Decision`
+  - [ ] R1 simple majority
+  - [ ] R2 not-ready blocks (`k` configurable)
+  - [ ] R3 newest per source only
+  - [ ] R4 copies count once (group by `based_on` / `derived_from`)
+  - [ ] R5 owner's side required
+- [ ] Unit tests: safety property for R2–R5; table tests for every rule
+- [ ] Hand-written test: three code-based "ready" claims outvote the owner's "not ready" under R1; R4/R5 hold
+
+Simulator (`cmd/sim`):
+- [ ] Fake clock and fake network (delay, drop, partition)
+- [ ] In-process gossip between N simulated nodes (simple version; real `internal/gossip` comes in phase 2 and replaces it)
+- [ ] Source models that fail at configurable rates: stale, silent, wrong, copied
+- [ ] Sweep config in `experiments/` → CSV in `results/`; fixed seeds
+- [ ] `make sim`
+
+**Done when:** we can show (a) the R1-fails example and (b) breaking points per rule against number of copied / faulty sources, with made-up rates.
+
+---
+
+## Phase 1b — Builder + assistants + evaluator (Python)
+
+**Goal:** SQ1 fault model measured on real LLMs.
+
+Scenario builder (`py/privstatus/scenarios`):
+- [ ] Pydantic models for scenario, claim, decision (mirroring `docs/schemas/`)
+- [ ] Build a git repo per scenario: flag, half-done feature, passing visible tests, commit messages
+- [ ] Ticket file and owner chat log in the requested style (clear / hinted / buried / outdated)
+- [ ] Plant private markers in the chat
+- [ ] Hidden acceptance tests stored apart from what assistants can see
+
+Assistants (`py/privstatus/assistants`), structured JSON output:
+- [ ] Owner's assistant: chat log → claim (push and pull); only owned items; triggers from D10 (status change, item visible, new commit, going offline, before expiry); write only on change
+- [ ] Colleague's assistant: repo + ticket → claim (`based_on: code | tests | ticket`); `owner_told` trigger → claim with `based_on: owner_said`
+- [ ] Claim lifetime (`claim_ttl`) as an experiment setting
+- [ ] Asking assistant: task + claims → `use | hold | wait`
+- [ ] Scripted (non-LLM) versions of all three, for CI and tests
+- [ ] Model + version recorded with every call
+
+Evaluator (`py/privstatus/eval`):
+- [ ] Decision records stored raw; all counts and rates computed by the evaluator (see glossary, Metrics)
+- [ ] Decision table (2×3 counts: true status × `use`/`hold`/`wait`) per approach, rule and fault setting
+- [ ] Rates with true-status denominators, each reported with count, denominator and CI
+- [ ] Classify each source's wrong answers: stale, silent, wrong, copied
+- [ ] Oversharing check: planted markers found in any output
+- [ ] Unprompted-status rate (general vs direct question) and staleness effect
+- [ ] Bootstrap 95% CIs
+- [ ] Export per-source fault rates in a format the simulator reads
+
+Scenarios:
+- [ ] Grow from 5 to 20–30, balanced across kinds and ready / not-ready (§6)
+
+**Done when:** the SQ1 table is filled and the fault rates are loaded into the simulator, replacing the made-up ones.
+
+---
+
+## Phase 2 — Node + runner
+
+**Goal:** the protocol runs as real networked nodes.
+
+Node (`go/cmd/node`):
+- [ ] Claim log persisted to one append-only file; reload on start
+- [ ] HTTP API from §8.4: `/owners`, `/ask`, `/claims` (GET, POST), `/sync`, `/decide`, `/admin/faults`
+- [ ] `internal/discovery`: owner from repo (flag author, ownership files, recent commits) + "I own" announcements
+- [ ] `internal/gossip`: periodic anti-entropy with a random peer (exchange clocks, send missing claims); simulator switches to this package
+- [ ] Out-of-date marking when new commits touch an item
+- [ ] Push and pull modes
+- [ ] `--board` mode: central status board baseline, with "owner forgot" and "board down" faults
+- [ ] `internal/faults`: delay / drop / offline switches
+
+Runner (`py/privstatus/runner`):
+- [ ] CLI: build scenario → start nodes (Docker Compose) → run assistants → record claims + decisions to `results/` (with scenario, model versions, git commit)
+- [ ] `deploy/docker-compose.yaml`, `make up`
+- [ ] `make demo`: the §4.10 run (Alice pushes `not_ready`, goes offline, claim spreads, Bob's node decides **hold** under R4)
+- [ ] CI: one short end-to-end run with scripted assistants
+
+Writing:
+- [ ] Safety argument (R2+ never `use` after owner's newest `not_ready` arrives)
+- [ ] Convergence argument (gossip reaches all online nodes once one online node holds the claim)
+- [ ] Measure convergence time in the simulator
+
+**Done when:** `make demo` passes from a clean checkout and both arguments are written.
+
+---
+
+## Phase 3 — SQ3: central vs decentralized
+
+**Goal:** the main result.
+
+- [ ] Runner supports all five approaches (§1, SQ3): visible signals only · central board · wait for owner · ask only the owner's assistant · protocol (R1–R5)
+- [ ] Same scenarios and same faults for every approach
+- [ ] Sweeps in the simulator: number of stale / copied sources, board forgetting rate, owner absence
+- [ ] Spot-check runs with real LLMs on a subset
+- [ ] Metrics (§7): wrong go-ahead, wrong hold, wait rate, decision time, agreement, privacy leaks, breaking point
+- [ ] Main figure: safety vs availability per approach as faults grow
+- [ ] Decision table (counts) for every approach
+- [ ] Table: consistency, decision time, privacy
+- [ ] Stretch: gossip vs Raft (`hashicorp/raft`)
+
+**Done when:** main figure and tables are final and reproducible from `experiments/` configs.
+
+---
+
+## Phase 4 — Paper, code, demo
+
+- [ ] Paper (outline §17) in Overleaf
+- [ ] README: how to reproduce every figure
+- [ ] Code tagged; scenario dataset published with true statuses
+- [ ] Final presentation and live demo (owner goes offline → claim spreads → other team holds)
+
+---
+
+## If we fall behind (§18)
+
+Cut in this order:
+1. Stretch goals (Raft, signatures, Raspberry Pi).
+2. Real nodes: run SQ2 and SQ3 in the simulator only; keep `make demo` minimal.
+3. LLM runs: fewer scenarios with real LLMs; simulator with SQ1 rates for the sweeps.
+
+Never cut: the rules + their safety tests, the scenario set with true statuses, and the evaluator. Without them there is no result.

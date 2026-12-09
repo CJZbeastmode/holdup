@@ -1,0 +1,20 @@
+{
+  "id": "dc-0007",
+  "run_id": "run-2026-12-09-001",
+  "scenario_id": "refund-flag-buried-status-07",
+  "seed": 42,
+  "item": "flag:new_refund_flow",
+  "version": "c77e01d",
+  "team": "checkout",
+  "asked_by": "node:bob",
+  "approach": "protocol",
+  "rule": "R4",
+  "rule_params": {"k": 1},
+  "decision": "hold",
+  "claims_used": ["cl-0193", "cl-0201", "cl-0202"],
+  "reason": "owner's side: not ready; two 'ready' claims rest on the same code",
+  "faults": [{"type": "copied_claim", "from": "code", "by": ["carol"]}],
+  "assistant": {"kind": "scripted"},
+  "asked_at": "2026-12-06T10:00:00Z",
+  "decided_at": "2026-12-06T10:00:02Z"
+}

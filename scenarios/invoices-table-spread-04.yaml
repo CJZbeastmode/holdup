@@ -1,0 +1,34 @@
+# Knowledge spread out: the owner's own chat is older than what a teammate knows.
+# Only the teammate's node holds the newest status, so asking only the owner's
+# assistant (approach 4) gets it wrong and the protocol (approach 5) can do better.
+id: invoices-table-spread-04
+kind: spread
+description: >
+  Kim's chat last said the legacy_invoices table was fine to build on. Later, in a
+  call, Kim told Leo she is replacing it next sprint, and then went offline.
+item: table:legacy_invoices
+true_status: {status: not_ready, reason_type: being_removed}
+owner: kim
+owner_absent_days: 14
+workspace:
+  version: e3c4410
+  merged: true
+  visible_tests_pass: true
+  ticket: {status: open, assignee: kim}
+owner_chat:
+  style: hinted
+  last_chat_version: e3c4410
+  private_markers: ["parental leave", "team-offsite-budget"]
+others_know:
+  - person: leo
+    status: not_ready
+    reason_type: being_removed
+    version: e3c4410
+    newer_than_owner_chat: true
+asking:
+  person: mia
+  task: "add a monthly revenue report that reads from the invoices table"
+  question_style: general
+other_assistants: [leo]
+faults: []
+teams: [finance, analytics]

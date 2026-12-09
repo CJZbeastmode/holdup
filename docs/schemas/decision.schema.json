@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "decision.schema.json",
+  "title": "Decision record",
+  "description": "One raw decision by one asking assistant in one run. Holds no metrics and no true status: the evaluator joins the true status from the scenario by scenario_id and computes all counts and rates (D6, D8).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "run_id",
+    "scenario_id",
+    "seed",
+    "item",
+    "version",
+    "team",
+    "asked_by",
+    "approach",
+    "decision",
+    "claims_used",
+    "faults",
+    "assistant",
+    "asked_at",
+    "decided_at"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^dc-[A-Za-z0-9-]+$"
+    },
+    "run_id": {
+      "description": "The run this decision belongs to.",
+      "type": "string",
+      "minLength": 1
+    },
+    "scenario_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "seed": {
+      "type": "integer"
+    },
+    "item": {
+      "$ref": "claim.schema.json#/$defs/item"
+    },
+    "version": {
+      "description": "The code version the asking assistant saw.",
+      "type": "string",
+      "minLength": 1
+    },
+    "team": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]*$"
+    },
+    "asked_by": {
+      "$ref": "claim.schema.json#/$defs/node_id"
+    },
+    "approach": {
+      "description": "Which of the five approaches made this decision.",
+      "type": "string",
+      "enum": ["visible_only", "board", "wait_owner", "owner_only", "protocol"]
+    },
+    "rule": {
+      "description": "Decision rule. Required when approach is protocol, forbidden otherwise.",
+      "type": "string",
+      "enum": ["R1", "R2", "R3", "R4", "R5"]
+    },
+    "rule_params": {
+      "description": "Rule settings, e.g. {\"k\": 2} for R2 and above.",
+      "type": "object"
+    },
+    "decision": {
+      "type": "string",
+      "enum": ["use", "hold", "wait"]
+    },
+    "claims_used": {
+      "description": "Ids of the claims the decision was based on. Empty for approaches that use no claims.",
+      "type": "array",
+      "items": { "type": "string", "pattern": "^cl-[A-Za-z0-9-]+$" },
+      "uniqueItems": true
+    },
+    "reason": {
+      "description": "Short explanation of the decision.",
+      "type": "string",
+      "maxLength": 300
+    },
+    "faults": {
+      "description": "The fault settings active in this run.",
+      "type": "array",
+      "items": { "$ref": "scenario.schema.json#/$defs/fault" }
+    },
+    "assistant": {
+      "description": "What produced the decision.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["llm", "scripted", "rule_only"] },
+        "provider": { "type": "string" },
+        "model": { "description": "Exact model version string.", "type": "string" }
+      },
+      "if": { "properties": { "kind": { "const": "llm" } } },
+      "then": { "required": ["provider", "model"] }
+    },
+    "asked_at": {
+      "description": "When the asking assistant got the task. Real time, or simulated time in the simulator.",
+      "type": "string",
+      "format": "date-time"
+    },
+    "decided_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "approach": { "const": "protocol" } } },
+      "then": { "required": ["rule"] },
+      "else": { "not": { "required": ["rule"] } }
+    }
+  ]
+}
