@@ -1,0 +1,12 @@
+{
+  "name": "sq2-copies",
+  "seed": 1,
+  "trials": 4000,
+  "rules": ["R1", "R2", "R3", "R4", "R5"],
+  "k": [1, 2],
+  "owner_said_is_owner": [false],
+  "base": {},
+  "sweep": {
+    "copying_colleagues": [0, 1, 2, 3, 4, 5, 6]
+  }
+}

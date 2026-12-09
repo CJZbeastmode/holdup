@@ -61,13 +61,13 @@ make check     # Go gofmt/vet/test -race + Python ruff/pytest (incl. schema vali
 make fmt       # format Go and Python
 make up        # (phase 2) docker compose: nodes + board
 make demo      # (phase 2) end-to-end refund-flag example
-make sim       # (phase 1a) simulator sweeps → CSV
+make sim       # simulator: every experiments/*.json → results/*.csv + summary (EXP=name for one)
 ```
 
 - `make` runs Go in the `golang:1.23` Docker image if Go isn't installed locally.
 - golangci-lint runs in CI only (config: `go/.golangci.yml`).
 - Schema validation lives in `py/tests/test_schemas.py`: every file in `scenarios/` and `docs/schemas/examples/` is checked, plus a list of invalid records that must be rejected. When you change a schema, update the examples and add a rejection case.
-- `up`, `demo` and `sim` exit with "not implemented yet" until their phase. Don't fake them.
+- `up` and `demo` exit with "not implemented yet" until phase 2. Don't fake them.
 - Go module: `github.com/CJZbeastmode/holdup/go`. Python package: `privstatus` (in `py/`, managed by `uv`; commit `uv.lock`).
 
 ## Conventions
