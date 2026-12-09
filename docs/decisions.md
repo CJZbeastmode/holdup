@@ -132,6 +132,26 @@ A dated log of project decisions. Newest at the bottom. This becomes the method 
   - Mapping the owner's words ("refunds") to an item id is where `status_change` most often fails. That is a main SQ1 measurement (missed trigger).
 - **Affects:** claim schema (`based_on`, `trigger`), scenario schema (`missed_trigger`), owner's and colleague's assistants, simulator, `docs/glossary.md`.
 
+## D11 — Exact semantics of rules R1–R5
+- **Date:** 2026-12-09
+- **Status:** proposed
+- **Agreed by:** Jay (needs whole group)
+- **Decision:** Implemented in `go/internal/rules`. Choices the spec left open:
+  1. **Current version = the asker's version.** A claim is about the current version only if `about_version` equals the version the asking assistant sees. No ordering between versions is needed, which removes most of the "ordering versions" open question. A claim about any other version (older, or newer than the asker has) counts as `unknown` from R3 on.
+  2. **R1 and R2 count every unexpired claim**, including several from one source and claims about old versions. That is what makes them naive baselines.
+  3. **Newest per source** (R3+): the source is the maker node; newest = highest counter in the maker's own clock entry. The newest claim is picked first, *then* checked: if it is expired or about another version it counts as `unknown`. An expired newest claim never brings back the older claim it superseded.
+  4. **Evidence groups** (R4+): all visible signals (`code`, `tests`, `ticket`) are one group; each person's `owner_chat` or `owner_said` claims are their own group; a claim `based_on: claim` joins the group of the claim it repeats (following `derived_from[0]`). A group votes `not_ready` if any member does, else `ready` if any member does.
+  5. **K** is the number of independent ready votes needed for `use`: claims for R2/R3, groups for R4/R5. Default 1.
+  6. **Owner's side** (R5): `owner_chat` claims made by the owner's node. `owner_said` counts too only if `owner_said_is_owner` is set: a rule parameter, so both options of the open question can be swept. A relay (`based_on: claim`) of the owner's claim is never the owner's side by itself.
+  7. **Order of checks** in R2–R5: any counted `not_ready` → `hold`; then (R5) no owner's-side `ready` → `wait`; then fewer than K ready → `wait`; else `use`.
+- **Why:** These are the smallest choices that make R1–R5 well defined and testable. The worked examples in `rules_test.go` show where each rule fixes the previous one, and what it costs:
+  - R1 is outvoted by two copies of the code (scenario 05).
+  - R2 holds wrongly on an outdated owner claim (scenario 03); R3 fixes it.
+  - R4 doesn't count a relay of the owner's claim as a second vote.
+  - **When the owner's `not_ready` expires during their absence, R2–R4 go ahead wrongly; only R5 waits.** This makes `claim_ttl` a safety question, not just availability.
+- **Checked:** the safety property is tested on random claim sets (fixed seed) for R2–R5 with K ∈ {1,2,3} and both owner's-side options; R1 violates it in the same sets. A deliberately broken R3 is caught.
+- **Affects:** `go/internal/rules`, `docs/glossary.md` (Deciding), simulator, decision records (`rule_params`).
+
 ---
 
 ## Open questions
@@ -145,5 +165,6 @@ Not decided yet. Move an item into a numbered entry once the group decides it.
 - **Claim lifetime:** default `claim_ttl` before sweeps (e.g. 7 days?), and should `going_offline` claims use the out-of-office length instead?
 - **R2 threshold *k*:** how many `ready` claims R2 needs. Fixed, or swept?
 - **Glossary code names:** the identifiers in `docs/glossary.md` need sign-off from the whole group.
-- **Ordering versions:** "newer code version wins", but commit SHAs don't sort. Does the node read git ancestry, or do claims carry a version sequence number? The simulator can use integers either way.
+- **Ordering versions:** mostly settled by D11 (a claim is current only if it matches the asker's version). Still open: should the asker see the newest version at all times, or can its checkout be behind?
+- **Stale relays in R4/R5:** a relay (`based_on: claim`) of the owner's *older* claim still counts as the relayer's newest claim and joins the owner's evidence group. Example: Alice says not_ready (#1), Carol relays it, Alice then says ready (#2). The `owner_chat:alice` group turns not_ready, so R4/R5 hold although the owner's latest word is ready (a safe but wrong hold). Option: inside a group, drop a relay whose original is superseded by a newer claim from the same maker. Measure how often it happens in the simulator before changing D11. Current behavior is pinned by `TestStaleRelayHolds` in `go/internal/rules`.
 - **Who writes `ready` claims from code?** Does a colleague's assistant publish claims (`based_on: code`) into the network, or only answer when asked? This decides how copied claims arise.

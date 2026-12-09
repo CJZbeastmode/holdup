@@ -59,16 +59,17 @@ Phase 0  Foundations ──┬──> Phase 1a  Rules + simulator (Go)          
 **Goal:** first SQ2 results without any LLM.
 
 Core packages:
-- [ ] `internal/clock`: vector clock (increment, merge, compare → before / after / concurrent)
-- [ ] `internal/claimlog`: in-memory append-only log; `Current(item, now)` filters expired and out-of-date claims; supersede by version then clock
-- [ ] `internal/rules`: R1–R5 as pure functions `func(claims []Claim, opts) Decision`
-  - [ ] R1 simple majority
-  - [ ] R2 not-ready blocks (`k` configurable)
-  - [ ] R3 newest per source only
-  - [ ] R4 copies count once (group by `based_on` / `derived_from`)
-  - [ ] R5 owner's side required
-- [ ] Unit tests: safety property for R2–R5; table tests for every rule
-- [ ] Hand-written test: three code-based "ready" claims outvote the owner's "not ready" under R1; R4/R5 hold
+- [x] `internal/clock`: vector clock (tick, merge, compare → equal / before / after / concurrent)
+- [x] `internal/claimlog`: in-memory append-only log (idempotent append, per-item lookup, `Seen` clock and `Missing` for gossip). Filtering of expired and out-of-date claims lives in `internal/rules` (D11)
+- [x] `internal/rules`: R1–R5 as pure functions `Rule(Input) Result` (D11)
+  - [x] R1 simple majority
+  - [x] R2 not-ready blocks (`K` configurable)
+  - [x] R3 newest per source only
+  - [x] R4 copies count once (evidence groups via `based_on` / `derived_from`)
+  - [x] R5 owner's side required (`owner_said` as owner's side is a parameter)
+- [x] Unit tests: safety property for R2–R5 on random claim sets; worked examples for every rule
+- [x] Hand-written test: code-based "ready" copies outvote the owner's "not ready" under R1; R2–R5 hold (`rules_test.go`, mirrors scenario 05)
+- [x] `claim.Claim` Go type, round-trip tested against the schema example
 
 Simulator (`cmd/sim`):
 - [ ] Fake clock and fake network (delay, drop, partition)

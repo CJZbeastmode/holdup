@@ -91,11 +91,13 @@ Wall-clock time is used only for expiry, never for ordering claims.
 | Hold | `hold` | Don't use it: a current claim says `not_ready`. |
 | Wait | `wait` | Not enough current information to decide. |
 | Decision rule | `rule` | A function from current claims to a decision. |
-| R1 simple majority | `R1` | Count `ready` against `not_ready`, pick the larger, wait on a tie. |
-| R2 not-ready blocks | `R2` | Use only if at least *k* claims say `ready` and none says `not_ready`. |
-| R3 newest only | `R3` | R2, counting only each source's newest current claim. |
-| R4 copies count once | `R4` | R3, with claims that rest on the same evidence counted as one. |
+| R1 simple majority | `R1` | Over all unexpired claims: count `ready` against `not_ready`, pick the larger, wait on a tie. |
+| R2 not-ready blocks | `R2` | Over all unexpired claims: any `not_ready` → hold; at least *K* `ready` → use; else wait. |
+| R3 newest only | `R3` | R2 over each source's newest claim. If that claim is expired or about another version, the source counts as `unknown`. |
+| R4 copies count once | `R4` | R3, with claims that rest on the same evidence (an evidence group) counted as one. |
 | R5 owner's side required | `R5` | R4, and use only if a current claim from the owner's side says `ready`. Otherwise wait. |
+| *K* | `k` | How many independent `ready` votes R2–R5 need for use: claims for R2/R3, evidence groups for R4/R5. Default 1. |
+| Evidence group | — | Claims that are not independent: all visible signals form one group; each person's `owner_chat` or `owner_said` claims form their own group; a repeated claim joins the group of its original (D11). |
 | Safety property | — | With R2 or above, once the owner's newest `not_ready` claim has reached a node, that node never decides `use`. |
 
 ## Approaches compared (SQ3)
