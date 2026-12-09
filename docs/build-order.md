@@ -72,13 +72,14 @@ Core packages:
 - [x] `claim.Claim` Go type, round-trip tested against the schema example
 
 Simulator (`cmd/sim`):
-- [ ] Fake clock and fake network (delay, drop, partition)
-- [ ] In-process gossip between N simulated nodes (simple version; real `internal/gossip` comes in phase 2 and replaces it)
-- [ ] Source models that fail at configurable rates: stale, silent, wrong, copied
-- [ ] Sweep config in `experiments/` → CSV in `results/`; fixed seeds
-- [ ] `make sim`
+- [x] Fake clock (hourly steps) and fake network (whole-sync drops; owner offline per D9). Message delay and partitions between online nodes: not yet
+- [x] In-process gossip between N simulated nodes, using `claimlog.Seen`/`Missing` (real `internal/gossip` comes in phase 2)
+- [x] Source models that fail at configurable rates: owner silent / unknown / wrong / stale; colleagues copying visible signals
+- [x] Sweep config in `experiments/` → CSV in `results/`; fixed seeds, one random stream per trial
+- [x] `make sim` (runs all experiments, then `py/privstatus/analysis/sim_summary.py`)
+- [x] Expectations written first (D12), results recorded (D13)
 
-**Done when:** we can show (a) the R1-fails example and (b) breaking points per rule against number of copied / faulty sources, with made-up rates.
+**Done when:** we can show (a) the R1-fails example and (b) breaking points per rule against number of copied / faulty sources, with made-up rates. ✅ (D13)
 
 ---
 

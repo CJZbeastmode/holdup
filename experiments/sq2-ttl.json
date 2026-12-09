@@ -1,0 +1,13 @@
+{
+  "name": "sq2-ttl",
+  "seed": 2,
+  "trials": 4000,
+  "rules": ["R1", "R2", "R3", "R4", "R5"],
+  "k": [1],
+  "owner_said_is_owner": [false],
+  "base": {"copying_colleagues": 2},
+  "sweep": {
+    "claim_ttl_hours": [12, 24, 48, 72, 168],
+    "p_handoff": [0, 0.7]
+  }
+}

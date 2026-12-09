@@ -13,7 +13,7 @@ help:
 	@echo "make fmt     format Go and Python code"
 	@echo "make up      start nodes + board (phase 2)"
 	@echo "make demo    run the end-to-end example (phase 2)"
-	@echo "make sim     run simulator sweeps (phase 1a)"
+	@echo "make sim     run simulator sweeps in experiments/ and summarize (EXP=name for one)"
 
 check: go-check py-check
 
@@ -31,6 +31,8 @@ fmt:
 
 up demo:
 	@echo "make $@: not implemented yet (phase 2, see docs/build-order.md)"; exit 1
-
+# Runs every experiments/*.json (or EXP=sq2-copies for one), then summarizes.
+EXP ?= $(basename $(notdir $(wildcard experiments/*.json)))
 sim:
-	@echo "make sim: not implemented yet (phase 1a, see docs/build-order.md)"; exit 1
+	@for e in $(EXP); do $(GO_RUN) go run ./cmd/sim -config ../experiments/$$e.json -out ../results || exit 1; done
+	cd py && uv run python -m privstatus.analysis.sim_summary $(addprefix ../results/,$(addsuffix .csv,$(EXP)))

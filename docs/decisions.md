@@ -152,6 +152,47 @@ A dated log of project decisions. Newest at the bottom. This becomes the method 
 - **Checked:** the safety property is tested on random claim sets (fixed seed) for R2–R5 with K ∈ {1,2,3} and both owner's-side options; R1 violates it in the same sets. A deliberately broken R3 is caught.
 - **Affects:** `go/internal/rules`, `docs/glossary.md` (Deciding), simulator, decision records (`rule_params`).
 
+## D12 — Simulator model v0 and expectations for the first SQ2 sweeps
+- **Date:** 2026-12-09
+- **Status:** proposed
+- **Agreed by:** Jay (needs whole group)
+- **Decision:** Model in `go/internal/sim` (see its README). One work item; true status ready with `p_ready` (0.5). The owner's assistant draws one fault per trial: silent, unknown, wrong, stale (claims stay about an old version after a later commit), or correct. Owner claims at t=0 (`item_visible`), renews while online, writes a handoff with `p_handoff`, and goes offline at `owner_online_hours` (D9). Copying colleagues publish `based_on: code` claims, which say ready unless the item is not ready and `p_visible_ready` fails. Told teammates publish the truth as `owner_said`. Every hour each online node does one full sync with a random online peer, dropped with `p_drop`. The asker decides at `ask_at_hours`. Fault rates are made up until SQ1 measures them. Output is raw CSV rows (D6); `sim_summary.py` computes metrics.
+- **Expectations, written before running** (wrong go-ahead rate = wrong go-aheads ÷ not-ready cases):
+  1. `sq2-copies` (0–6 copying colleagues):
+     - R1 gets worse with more copies; with a correct owner it breaks at 2 copies (2 ready vs 1 not ready).
+     - R2–R4 don't depend on the number of copies once there is at least one. They fail whenever no current not_ready reaches the asker: owner silent, unknown or stale, roughly 20–25% of not-ready cases. **So "not ready blocks" doesn't help when the owner never says it.**
+     - R5's wrong go-ahead rate stays near `p_owner_wrong` (5%), whatever the number of copies; no rule can beat a wrong owner. It waits a lot more instead.
+     - With K=2, R5 never decides use at 0 copies (needs a second group), so its wait rate there is ~100%.
+  2. `sq2-ttl` (claim lifetime 12–168 h, handoff 0 or 0.7):
+     - With a short lifetime and no handoff, the owner's claim lapses before the ask, and R2–R4's wrong go-ahead rate rises toward the silent-owner level.
+     - The handoff helps only when `ttl > ask_at − owner_online_hours`.
+     - R5 stays safe but its wait rate rises as the lifetime shrinks.
+- **Why:** The project rule is to write down expectations and analysis before each experiment batch, so results can't be explained after the fact.
+- **Affects:** `go/internal/sim`, `cmd/sim`, `experiments/`, `py/privstatus/analysis/sim_summary.py`.
+
+## D13 — First SQ2 results (simulator v0, made-up fault rates)
+- **Date:** 2026-12-09
+- **Status:** accepted (results record)
+- **Agreed by:** Jay (to confirm with group)
+- **Runs:** `make sim` at seed 1 (`sq2-copies`, 4,000 trials per point) and seed 2 (`sq2-ttl`); default settings from D12. Rates are wrong go-aheads ÷ not-ready cases, with 95% bootstrap intervals in the raw output.
+- **Results against D12's expectations:**
+  1. **Copies only break R1.** With a correct owner, R2–R5 make **0 wrong go-aheads up to 6 copies** (breaking point ≥ 6). R1's breaking point is 1 copy: 2 copies → 31%, 3 or more → ~100%.
+     - Expected R1 to break at 2. It does, but only partly, because R1 also counts the owner's handoff as a second not-ready vote. This was not expected.
+  2. **With all owner faults on, R2–R4 fail ~29–36% of not-ready cases** whenever at least one colleague copies the code. Expected 20–25%.
+     - The difference is stale owners: R2 still counts a stale not-ready; R3/R4 correctly treat it as unknown, so the copies win.
+     - **The main failure of R2–R4 is an owner who says nothing current, not copies.**
+  3. **R5 stays at ~4–6% wrong go-aheads, the same as `p_owner_wrong` (5%)**, whatever the number of copies, and waits ~30%. As expected. **R5's safety is limited by how often the owner's assistant misreads the chat, which is what SQ1 measures.**
+  4. **R4 = R3 at K=1.** All copies form one group, so grouping only matters with K ≥ 2. With K=2, R4 behaves like R5 at K=1. With K=2 and no copies, R5 waits ~64%.
+  5. **Claim lifetime:**
+     - Without a handoff, R5 waits 100% for every lifetime ≤ 72 h. Since R5 never says use, it makes no wrong go-aheads, but it is useless.
+     - R2–R4 wrong go-aheads are **non-monotonic**: 30% at 12 h, up to 100% at 72 h, back to ~30% at 168 h. Short lifetimes also expire the colleagues' ready claims, so R2–R4 wait instead.
+     - The handoff helps exactly when `ttl > ask_at − owner_online_hours` (48 h), as expected: at 48 h R5 still waits 100%, at 72 h it waits 50%.
+- **What this means:**
+  - Copies are a solved problem from R2 on.
+  - The real risks are (a) the owner's claim never being current at ask time (silent, unclear, stale, lapsed), which only R5 guards against by waiting, and (b) the owner's assistant being wrong, which no rule fixes.
+  - `claim_ttl` must cover the absence, so a `going_offline` claim should probably last the out-of-office length (open question).
+- **Caveats:** made-up fault rates; one item; the asker decides once; visible signals always say ready for not-ready work (`p_visible_ready = 1`). Re-run with SQ1 rates.
+
 ---
 
 ## Open questions
