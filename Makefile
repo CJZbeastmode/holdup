@@ -3,7 +3,7 @@
 
 GO_IMAGE ?= golang:1.23
 ifeq ($(shell command -v go 2>/dev/null),)
-GO_RUN = docker run --rm -v "$(CURDIR)/go":/src -w /src $(GO_IMAGE)
+GO_RUN = docker run --rm -v "$(CURDIR)":/src -w /src/go $(GO_IMAGE)
 else
 GO_RUN = cd go &&
 endif
