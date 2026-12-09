@@ -1,0 +1,16 @@
+{
+  "id": "cl-0193",
+  "item": "flag:new_refund_flow",
+  "about_version": "c77e01d",
+  "status": "not_ready",
+  "reason_type": "in_progress",
+  "reason": "refund path not finished",
+  "based_on": "owner_chat",
+  "derived_from": [],
+  "made_by": "node:alice",
+  "clock": {"alice": 7, "carol": 3},
+  "published": "push",
+  "trigger": "status_change",
+  "made_at": "2026-12-05T09:00:00Z",
+  "expires_at": "2026-12-12T09:00:00Z"
+}

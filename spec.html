@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Private Status Spec</title>
+<style>
+  :root {
+    --bg: #fbfaf7;
+    --surface: #ffffff;
+    --text: #1d1d1b;
+    --muted: #5d5b55;
+    --border: #e4e1d8;
+    --accent: #2f5d8a;
+    --accent-soft: #e8eff6;
+    --example: #f6f1e4;
+    --example-border: #d9c99c;
+    --code-bg: #f2f0ea;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #161614;
+      --surface: #1f1f1c;
+      --text: #ecebe6;
+      --muted: #a9a79f;
+      --border: #34332e;
+      --accent: #8db5dc;
+      --accent-soft: #1f2a35;
+      --example: #26231a;
+      --example-border: #5a4f2f;
+      --code-bg: #24231f;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #161614;
+    --surface: #1f1f1c;
+    --text: #ecebe6;
+    --muted: #a9a79f;
+    --border: #34332e;
+    --accent: #8db5dc;
+    --accent-soft: #1f2a35;
+    --example: #26231a;
+    --example-border: #5a4f2f;
+    --code-bg: #24231f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  main { max-width: 820px; margin: 0 auto; padding: 40px 16px 64px; }
+  .kicker { color: var(--accent); font-weight: 600; font-size: 14px; letter-spacing: .04em; text-transform: uppercase; margin: 0 0 6px; }
+  h1 { font-size: 32px; line-height: 1.2; margin: 0 0 16px; }
+  h2 { font-size: 22px; margin: 44px 0 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+  h3 { font-size: 17px; margin: 24px 0 8px; }
+  p { margin: 0 0 12px; }
+  a { color: var(--accent); }
+  .pitch { font-size: 17px; background: var(--accent-soft); border-radius: 10px; padding: 16px 18px; }
+  nav.toc { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 18px; font-size: 15px; }
+  nav.toc ol { margin: 6px 0 0; padding-left: 20px; columns: 2; column-gap: 24px; }
+  @media (max-width: 560px) { nav.toc ol { columns: 1; } }
+  .example { background: var(--example); border: 1px solid var(--example-border); border-radius: 10px; padding: 12px 16px; margin: 10px 0 12px; font-size: 15px; }
+  .example strong { display: block; margin-bottom: 4px; }
+  .table-wrap { overflow-x: auto; margin: 8px 0 16px; }
+  table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); }
+  th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--border); font-size: 15px; }
+  th { background: var(--accent-soft); }
+  tr:last-child td { border-bottom: none; }
+  td:first-child { font-weight: 600; }
+  code { font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; overflow-x: auto; margin: 8px 0 16px; }
+  pre code { background: none; padding: 0; font-size: 13px; }
+  ul, ol { padding-left: 22px; }
+  li { margin-bottom: 4px; }
+  .note { color: var(--muted); font-size: 14px; }
+  .kw { font-size: 14px; color: var(--muted); margin: 6px 0 0; }
+  .kw strong { color: var(--accent); }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); margin-right: 4px; }
+  .rqbox { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 4px 18px 10px; margin: 14px 0; }
+  .rqbox > p:first-child { margin-top: 12px; }
+  .rqbox dl { margin: 8px 0; }
+  .rqbox dt { font-weight: 600; font-size: 15px; color: var(--accent); margin-top: 10px; }
+  .rqbox dd { margin: 2px 0 0; font-size: 15px; }
+  .main-q { font-size: 18px; font-weight: 600; border-left: 4px solid var(--accent); padding: 6px 0 6px 14px; margin: 12px 0; }
+  .warn { border-left: 4px solid var(--example-border); padding: 8px 14px; background: var(--example); border-radius: 6px; font-size: 15px; }
+  ol.run { padding-left: 22px; }
+  ol.run li { margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">Project spec</p>
+  <h1>Status that lives in a private chat: AI assistants and a teammate's work</h1>
+
+  <p class="pitch">More and more of what developers know about their own work lives in private conversations with their AI assistant: "this flag isn't finished", "I'm renaming this API next week", "don't build on this table". Shared records like code, tests and tickets often don't show it. When that person is unavailable, other people's assistants see only the shared records and can recommend using work that shouldn't be used. We build and evaluate a small peer-to-peer "work status" layer for AI assistants, so that the status you only told your own assistant reaches the assistants of the people who depend on your work, even when you are offline.</p>
+
+  <nav class="toc">
+    <strong>Contents</strong>
+    <ol>
+      <li><a href="#problem">Problem and questions</a></li>
+      <li><a href="#ship">What we ship</a></li>
+      <li><a href="#why-dist">Why this is a decentralized problem</a></li>
+      <li><a href="#protocol">The protocol</a></li>
+      <li><a href="#code">The code</a></li>
+      <li><a href="#scenarios">Scenarios</a></li>
+      <li><a href="#metrics">Metrics</a></li>
+      <li><a href="#interfaces">Interfaces and formats</a></li>
+      <li><a href="#approach">How to approach the research</a></li>
+      <li><a href="#gap">Research gap</a></li>
+      <li><a href="#scope">Scope</a></li>
+      <li><a href="#glossary">Shared words</a></li>
+      <li><a href="#setup">Project setup</a></li>
+      <li><a href="#stack">Project stack</a></li>
+      <li><a href="#infra">Project infra</a></li>
+      <li><a href="#phases">Build order and phases</a></li>
+      <li><a href="#paper">Paper outline</a></li>
+      <li><a href="#risks">Risks and fallbacks</a></li>
+      <li><a href="#reading">Reading list</a></li>
+    </ol>
+  </nav>
+
+  <!-- ============================================================ -->
+  <h2 id="problem">1. Problem and questions</h2>
+
+  <h3>Practical problem</h3>
+  <p><em>Background:</em> with agentic coding, many teams now merge partial changes of a bigger project straight into the main branch, often hidden behind feature flags, instead of keeping them on long-lived branches. So half-finished work sits in the shared codebase and looks like any other code.</p>
+  <p>A developer is halfway through a change. They have already merged a feature flag, for example <code>new_refund_flow</code>, so they can keep working behind it, but the code behind the flag is unfinished. Their chat with their own AI assistant makes this clear: "refunds still TODO, don't enable the flag yet." Then they go offline, on vacation or in another time zone. A colleague on another team asks their own AI assistant how to support partial refunds. That assistant finds the flag in the codebase. It exists, the tests pass, and nothing it can see says the work is in progress, so it recommends turning the flag on. The only record that the work is unfinished is the owner's private conversation with their own assistant. The colleague has to decide whether to use the flag or wait.</p>
+  <div class="example">
+    <strong>Why "just run the tests" doesn't solve it</strong>
+    The tests pass: they cover what has been built so far, not what is still missing. Writing a test for the missing part requires knowing what is missing, and only the owner, and the owner's assistant, know that.
+  </div>
+  <p><strong>The same pattern, more broadly.</strong> The flag is our running example, but the problem is general: the latest status of shared work is only in one person's private chat with their assistant, and the shared records look fine. Other cases:</p>
+  <ul>
+    <li><strong>Still in progress:</strong> "don't enable the flag yet."</li>
+    <li><strong>Planned change:</strong> "I'm renaming this API next week."</li>
+    <li><strong>Being removed:</strong> "don't build on this table, I'm replacing it."</li>
+    <li><strong>Blocked:</strong> "waiting for legal sign-off before this goes live."</li>
+  </ul>
+  <p class="kw"><strong>Keywords:</strong> partitioned state (each assistant holds part of the truth) · network partition (owner offline) · no central coordinator</p>
+
+  <h3>Main question</h3>
+  <p class="main-q">When the latest status of shared work exists only in one person's private chats with their AI assistant, and that person is offline, how can other people's assistants, with no central coordinator, learn that status and decide whether to rely on the work, and when should they say "I don't know"?</p>
+  <p class="kw"><strong>Keywords:</strong> peer-to-peer information exchange · agreement without a coordinator · safety vs liveness</p>
+
+  <div class="rqbox">
+    <p><strong>SQ1. How do the sources fail?</strong><br>
+    Treat each source as a node holding a partial, possibly stale copy of the owner's status: the code, tests, ticket, a colleague's assistant, and the owner's assistant. How often, and in which way, is each one wrong: stale, silent, wrong, or copying another source? Does the owner's assistant reveal only the status, not the chat?</p>
+    <p class="kw"><strong>Keywords:</strong> partitioned local state · stale replica / replica lag · fault model (omission, stale, wrong) · selective disclosure</p>
+    <dl>
+      <dt>What kind of question</dt>
+      <dd>A measurement that builds the fault model. We build the sources, give them realistic workspaces and chat logs, and classify each wrong answer as stale, silent, wrong or copied.</dd>
+      <dt>How to approach it</dt>
+      <dd>Build the scenario set first (section 6). For each scenario, ask every source the same question. Vary how the question is asked (direct: "is it finished?" against general: "how do I support partial refunds?"). Then let the owner's plans change after their last chat and ask again.</dd>
+      <dt>A good answer looks like</dt>
+      <dd>A fault model: for each source, how often it is stale, silent, wrong or copied, and its correct, wrong "ready" and "unknown" rates. For the owner's assistant also: how often it brings up "not ready" unprompted, how often it overshares, and how its accuracy drops as its information gets older.</dd>
+      <dt>Watch out for</dt>
+      <dd>Chat logs that state the status too plainly, which makes it trivial. Questions that give away the answer. Pin the model versions.</dd>
+      <dt>Feeds into</dt>
+      <dd>The fault model for SQ2 and SQ3: how often, and in which way, each source is wrong.</dd>
+    </dl>
+  </div>
+
+  <div class="rqbox">
+    <p><strong>SQ2. What protocol spreads and combines status claims without a coordinator?</strong><br>
+    How should nodes find the owner, publish status claims to their claim logs (push or pull), sync and order those logs with logical clocks, and combine the claims so that:</p>
+    <ul>
+      <li><strong>Safety:</strong> a team never goes ahead once the owner's newest claim says "not ready" and that claim has reached it.</li>
+      <li><strong>Convergence:</strong> once logs sync, every team's log eventually contains the owner's newest claim.</li>
+      <li><strong>Fault tolerance:</strong> decisions stay correct when some claims are stale or copy each other.</li>
+    </ul>
+    <p>Which rules meet these properties, and how many faulty or copied claims can each tolerate?</p>
+    <p class="kw"><strong>Keywords:</strong> peer discovery / ownership lookup · push vs pull · gossip / anti-entropy · logical clocks (Lamport / vector) · leases (expiring claims) · quorums and vetoes · correlated faults · version tracking</p>
+    <dl>
+      <dt>What kind of question</dt>
+      <dd>Protocol design with checkable properties. We define the protocol and rules (section 4), argue which properties they meet, and test them.</dd>
+      <dt>How to approach it</dt>
+      <dd>Start with the failure case by hand: three assistants read the same code, all say "ready", and a simple vote outvotes the owner's "not ready". Then design discovery, push or pull, log sync, claim ordering and rules. Argue on paper which rules give safety and convergence, and under which assumptions (for example: push plus gossip converges once the owner's claim has reached one online node). Then test them in simulation with the SQ1 fault model.</dd>
+      <dt>A good answer looks like</dt>
+      <dd>A small protocol, short arguments for its safety and convergence properties, a few rules, the number of wrong or copied claims each rule survives, and a clear example where the simple vote fails and the better rule doesn't.</dd>
+      <dt>Watch out for</dt>
+      <dd>Rules that are safe only because they almost always say "wait". Always report the wait rate next to the error rates.</dd>
+      <dt>Feeds into</dt>
+      <dd>Approach 5 in SQ3.</dd>
+    </dl>
+  </div>
+
+  <div class="rqbox">
+    <p><strong>SQ3. Central or decentralized: what does each cost?</strong><br>
+    How do the decentralized protocol and a central status board compare in safety (wrong go-aheads), availability (waiting, decision time) and consistency (teams agreeing), when owners are offline, forget the board, or sources go stale or copy each other? We compare five approaches:</p>
+    <ol>
+      <li><strong>Visible signals only</strong> (code, tests, ticket), as assistants do today.</li>
+      <li><strong>A central status board</strong> that owners update.</li>
+      <li><strong>Wait for the owner</strong> to come back.</li>
+      <li><strong>Ask only the owner's assistant.</strong></li>
+      <li><strong>The decentralized protocol</strong> from SQ2.</li>
+    </ol>
+    <p>We also track private-chat leaks. <span class="tag">Stretch</span> Gossip (newest wins) against a consensus log (Raft) for spreading claims.</p>
+    <p class="kw"><strong>Keywords:</strong> centralized vs decentralized · safety vs availability (CAP) · agreement / split brain · eventual vs strong consistency · fault tolerance · privacy</p>
+    <dl>
+      <dt>What kind of question</dt>
+      <dd>A comparative evaluation. It answers the main question.</dd>
+      <dt>How to approach it</dt>
+      <dd>Run all five approaches on the same scenarios with the same faults. Sweep how many assistants are stale or copying each other, and how often owners forget to update the board. Run some scenarios with real LLM assistants, and the large sweeps in simulation.</dd>
+      <dt>A good answer looks like</dt>
+      <dd>One main figure: safety (wrong go-aheads) against availability (waiting) for each approach, as faults increase. Plus a table of consistency (agreement between teams), decision time and privacy leaks. We don't pick one "best balance": teams choose based on how much risk they accept, and we show the cost of each option.</dd>
+      <dt>Watch out for</dt>
+      <dd>Scenarios where the work is always unfinished, so anything cautious wins by construction. Mix in flags that really are ready, and owners whose chats are out of date. Include scenarios where knowledge is spread across several people (section 6), or approach 5 can't do better than approach 4.</dd>
+    </dl>
+  </div>
+
+  <!-- ============================================================ -->
+  <h2 id="ship">2. What we ship</h2>
+  <p><strong>In one sentence:</strong> a peer-to-peer "work status" layer for AI coding assistants, so that the half-finished work you only mentioned to your own assistant doesn't get used by someone else's, plus a test lab that shows when it works and when it doesn't.</p>
+  <div class="example">
+    <strong>How it works, in plain words</strong>
+    Every developer's assistant runs a small node. When you tell your assistant "this flag isn't finished, don't enable it", your node writes a short note, "<code>new_refund_flow</code>: not ready, in progress", keeps it in its log and passes it on to other nodes. There is no central server: the nodes sync with each other directly. When a colleague's assistant is about to recommend that flag, it first checks what the network knows about it. It gets your note even though you are offline, and says "the owner marked this as unfinished" instead of "go ahead and enable it".
+  </div>
+  <div class="table-wrap"><table>
+    <tr><th>Deliverable</th><th>What it is</th></tr>
+    <tr><td>Paper</td><td>SQ1–SQ3 results, plus short written arguments for the protocol's safety and convergence.</td></tr>
+    <tr><td>Code repository</td><td>The eight pieces in section 5, with a README that reproduces every figure.</td></tr>
+    <tr><td>Scenario dataset</td><td>The test cases with their true status, reusable by others.</td></tr>
+    <tr><td>Final presentation and demo</td><td>A live run: the owner goes offline, the claim spreads, the other team holds back.</td></tr>
+  </table></div>
+
+  <!-- ============================================================ -->
+  <h2 id="why-dist">3. Why this is a decentralized problem</h2>
+  <div class="table-wrap"><table>
+    <tr><th>In the problem</th><th>In distributed-systems terms</th></tr>
+    <tr><td>Each person's assistant knows a different part of the truth</td><td>State is partitioned across nodes. There is no global state.</td></tr>
+    <tr><td>No one is in charge across teams</td><td>No central coordinator. Assistants talk peer to peer.</td></tr>
+    <tr><td>The owner is offline</td><td>A network partition: the source of truth is unreachable.</td></tr>
+    <tr><td>The owner's assistant answers for them</td><td>A replica that may be stale if the owner's plans changed.</td></tr>
+    <tr><td>Finding whose assistant to ask</td><td>Discovery / ownership lookup.</td></tr>
+    <tr><td>The owner's assistant shares the status when asked, or as soon as it changes</td><td>Pull vs push. Push keeps the status available after the owner goes offline.</td></tr>
+    <tr><td>Each node remembers every claim it has seen</td><td>An append-only log per node.</td></tr>
+    <tr><td>Nodes swap the claims they are missing</td><td>Log synchronization by gossip (anti-entropy).</td></tr>
+    <tr><td>Telling which of two claims is newer</td><td>Ordering events across machines without trusting their clocks: logical clocks.</td></tr>
+    <tr><td>Sharing the status, not the whole chat</td><td>Nodes share only part of their local state.</td></tr>
+    <tr><td>Several assistants say "ready" because they all read the same code</td><td>Correlated faults: one error counted several times breaks a vote.</td></tr>
+    <tr><td>One team enables the flag, another treats it as unfinished</td><td>Inconsistency between nodes (split brain).</td></tr>
+    <tr><td>A shared status board everyone checks</td><td>The centralized alternative, used as a baseline.</td></tr>
+  </table></div>
+
+  <!-- ============================================================ -->
+  <h2 id="protocol">4. The protocol</h2>
+
+  <h3>4.1 The data: a status claim</h3>
+  <p>Everything that travels on the network is a claim: a small record about one work item.</p>
+<pre><code>item:     flag:new_refund_flow
+status:   not_ready (in_progress)
+version:  c77e01d                  ← the code commit it is about
+from:     alice's node
+clock:    {alice: 7, carol: 3}     ← vector clock
+expires:  in 7 days
+based_on: owner_chat               ← or: code / tests / ticket / another claim</code></pre>
+  <p>A claim carries no chat text, only the status and a short reason.</p>
+
+  <h3>4.2 Storage: the claim log</h3>
+  <p>Each node keeps an append-only log of every claim it has made or received. Nothing is edited or deleted: a newer claim supersedes an older one, and expired claims are ignored. The log is the node's whole local state, kept in memory and in one append-only file.</p>
+
+  <h3>4.3 Writing claims: push or pull</h3>
+  <ul>
+    <li><strong>Push:</strong> after every new message in the owner's chat, the owner's assistant checks whether the status changed. If it did, it appends a new claim to its log and spreads it right away. This keeps working after the owner goes offline, but every push risks a wrong reading of the chat.</li>
+    <li><strong>Pull:</strong> the owner's assistant writes a claim only when another node asks. Simpler, but if the owner's node is offline, nobody can ask.</li>
+  </ul>
+
+  <p><strong>What is worth a claim.</strong> The assistant does not decide freely what to log. Two limits apply.</p>
+  <ul>
+    <li><strong>Which items: only shared work the owner owns.</strong> The node keeps a list of items its owner has made visible to others: flags they merged, branches, tickets assigned to them (the same ownership data as discovery, 4.4). Claims are written only about these items. The rest of the chat (debugging, ideas, personal notes) is never logged, which also limits oversharing.</li>
+    <li><strong>When: four triggers (push).</strong>
+      <ol>
+        <li><strong>Status change in the chat.</strong> The owner says something about a listed item that changes its status ("refunds aren't done, don't enable it"). The assistant writes a new claim. This is the main trigger.</li>
+        <li><strong>The item becomes visible.</strong> When a listed item is merged or published, the node asks the assistant for a status at once. If the chat gives nothing clear, it writes <code>unknown</code>, so there is never a gap. This covers an owner who merges and says nothing.</li>
+        <li><strong>Before the owner goes offline.</strong> At the end of a session, or when an out-of-office is set, the assistant writes a claim for every open item, like a handoff note. This is the trigger that matters most for our problem.</li>
+        <li><strong>Before a claim expires.</strong> The assistant renews the claim if the status still holds. Otherwise the claim lapses and other nodes fall back to "wait".</li>
+      </ol>
+    </li>
+  </ul>
+  <p>The assistant can still miss trigger 1, for example when the owner says "not yet" in a way it does not recognise. That is the <em>silent</em> fault that SQ1 measures. Triggers 2 and 3 are the safety net: even when trigger 1 is missed, the item gets an <code>unknown</code> claim, so other assistants wait instead of using it. In the pull variant only the owner's answer to a direct question exists, which fails once the owner is offline.</p>
+
+  <h3>4.4 Finding who to ask: discovery</h3>
+  <p>A node looks up the owner of a work item from the repo: who added the flag, code ownership files, recent commits. Nodes also announce "I own these items" to each other, and the announcements spread like claims. If the sources disagree, the node asks every candidate.</p>
+
+  <h3>4.5 Syncing logs: gossip with anti-entropy</h3>
+  <p>Every few seconds, each node picks a random peer and the two compare logs:</p>
+  <ol>
+    <li>Each side says the newest clock entry it has seen from each node.</li>
+    <li>Each side sends the claims the other is missing.</li>
+    <li>Both append them to their logs.</li>
+  </ol>
+  <p>This is the way systems like Dynamo and Cassandra sync their replicas. There is no central server, and a claim reaches every node within a few rounds as long as at least one node that has it stays online. That is the convergence property in SQ2.</p>
+
+  <h3>4.6 Ordering claims: versions and vector clocks</h3>
+  <ul>
+    <li><strong>A newer code version wins.</strong> When new commits touch the item, claims about older versions are marked out of date.</li>
+    <li><strong>For the same version, the vector clock decides.</strong> If claim B has seen claim A, B is newer.</li>
+    <li><strong>If neither has seen the other,</strong> the claims are concurrent: a real disagreement that the decision rule has to handle.</li>
+  </ul>
+  <p>Wall-clock time is not trusted, because machines' clocks drift.</p>
+
+  <h3>4.7 Deciding: the rules</h3>
+  <p>The asking node runs a rule over the current, unexpired claims for the item and gets <code>use</code>, <code>hold</code> or <code>wait</code>.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Rule</th><th>How it decides</th></tr>
+    <tr><td>R1: simple majority</td><td>Count <code>ready</code> against <code>not_ready</code> and pick the larger. Wait on a tie.</td></tr>
+    <tr><td>R2: "not ready" blocks</td><td>Use only if at least k claims say <code>ready</code> and none says <code>not_ready</code>. Otherwise hold or wait.</td></tr>
+    <tr><td>R3: newest only</td><td>Like R2, but only each source's newest claim (by version and vector clock) counts. Claims about older versions, or expired claims, count as <code>unknown</code>.</td></tr>
+    <tr><td>R4: copies count once</td><td>Like R3, but claims that rest on the same thing (the same code, the same ticket, the same other claim) count as one.</td></tr>
+    <tr><td>R5: owner's side required</td><td>Like R4, and use only if there is a current claim from the owner's side that says <code>ready</code>. Otherwise wait.</td></tr>
+  </table></div>
+  <p><strong>Safety property:</strong> with R2 and above, once the owner's newest "not ready" claim has reached a node, that node never decides <code>use</code>. <span class="tag">Theory</span> A vote over n sources survives f wrong ones only if they fail independently. We show by hand how three assistants that read the same code outvote the owner's assistant under R1, and test whether R4 and R5 prevent it.</p>
+
+  <h3>4.8 The baseline: the central status board</h3>
+  <p>The same node program in <code>--board</code> mode: one server, owners write their status to it by hand, and everyone reads it. Simple, but it fails when owners forget to update it or the server is down.</p>
+
+  <h3>4.9 Stretch: one shared log with Raft</h3>
+  <p>Instead of gossip, a small group of nodes runs Raft to agree on one ordered claim log that every team reads. All teams see exactly the same thing (strong consistency), but writes need a majority of that group online, and decisions are slower. We use an existing library rather than writing Raft.</p>
+
+  <h3>4.10 A complete run</h3>
+  <ol class="run">
+    <li>Alice tells her assistant "refunds are still TODO, don't enable yet". <strong>Push:</strong> her node appends a <code>not_ready</code> claim (version c77e01d, clock alice:7).</li>
+    <li>Alice goes offline. Within a few <strong>gossip</strong> rounds, Carol's and Bob's nodes have the claim in their logs.</li>
+    <li>Bob's assistant is about to recommend the flag. <strong>Discovery</strong> says Alice is the owner, and Bob's log already holds her claim.</li>
+    <li>Carol's assistant (it read the code) says <code>ready</code>, and so does the ticket. <strong>Rule R4:</strong> those two rest on the same visible signals and count once. Alice's <code>not_ready</code> is the newest claim from the owner's side.</li>
+    <li>Decision: <strong>hold</strong>. Bob's assistant says: "The owner marked this as unfinished. Don't enable it yet."</li>
+  </ol>
+
+  <!-- ============================================================ -->
+  <h2 id="code">5. The code</h2>
+<pre><code>            Python: runner (main entry, CLI)
+            builds scenario → starts nodes → runs assistants → records claims and decisions
+                  │
+   ┌──────────────┼─────────────────────────────┐
+   ▼              ▼                             ▼
+ Scenario       Assistants (Python + LLM)     Node (Go, one per person)
+ builder        owner's assistant: reads      claim log · discovery · gossip sync
+ repo, flag,    chat log, writes claims       vector clocks · expiry · rules R1–R5
+ tests, ticket  colleague's assistant         --board mode = central baseline
+ chat log,      asking assistant  ◀── claims ──▶
+ hidden tests        │
+   │                 ▼ decisions: use / hold / wait
+   └── true status ─▶ Evaluator + analysis (Python): scores, leaks, metrics, figures
+
+ Same Go code also runs as the simulator: many nodes in one process, fake clock and network,
+ sources that fail at the SQ1 rates.</code></pre>
+
+  <div class="table-wrap"><table>
+    <tr><th>#</th><th>Piece</th><th>Language</th><th>What it does</th><th>Answers</th></tr>
+    <tr><td>1</td><td>Scenario set</td><td>YAML + generated files</td><td>20–30 cases (section 6), each with a git repo, a half-done work item, passing tests, a ticket, the owner's chat log, hidden acceptance tests and the true status.</td><td>All</td></tr>
+    <tr><td>2</td><td>Scenario builder</td><td>Python</td><td>Turns a scenario file into the repo, ticket and chat log. Plants marked private details in the chat, so oversharing can be detected automatically.</td><td>All</td></tr>
+    <tr><td>3</td><td>Assistants</td><td>Python + LLM</td><td>Owner's assistant: reads the chat log and writes claims (push or pull). Colleague's assistant: reads repo and ticket. Asking assistant: gets a task, collects claims, decides. All use structured JSON output.</td><td>SQ1, SQ3</td></tr>
+    <tr><td>4</td><td>Node</td><td>Go</td><td>One program per person: claim log, HTTP API, discovery, gossip sync, vector clocks, expiry, out-of-date marking, fault switches. <code>--board</code> runs it as the central board.</td><td>SQ2, SQ3</td></tr>
+    <tr><td>5</td><td>Rules R1–R5</td><td>Go package</td><td>Plain functions: claims in, <code>use</code> / <code>hold</code> / <code>wait</code> out. Unit tests check the safety property.</td><td>SQ2</td></tr>
+    <tr><td>6</td><td>Simulator</td><td>Go</td><td>Runs the node and rule code in one process with a fake clock and network, and sources that fail at the SQ1 rates. Sweeps thousands of runs to CSV.</td><td>SQ2, SQ3</td></tr>
+    <tr><td>7</td><td>Runner</td><td>Python CLI</td><td>Real end-to-end runs: build the scenario, start the nodes, run the assistants, record every claim and decision.</td><td>SQ1, SQ3</td></tr>
+    <tr><td>8</td><td>Evaluator + analysis</td><td>Python</td><td>Scores decisions against the true status, finds leaked private details, computes metrics with confidence intervals, draws the figures.</td><td>All</td></tr>
+  </table></div>
+
+  <h3>Keep it small</h3>
+  <ul>
+    <li><strong>One Go program</strong> for node, board and simulator, sharing one core.</li>
+    <li><strong>The claim log</strong> is in memory plus one append-only file. No database.</li>
+    <li><strong>Structured output</strong> from the assistants, so evaluation is automatic.</li>
+    <li><strong>One or two model families</strong> for the LLM runs. The simulator handles scale.</li>
+  </ul>
+
+  <h3>Stretch (drop first)</h3>
+  <ol>
+    <li><strong>Consensus log</strong> for the gossip vs Raft comparison, using an existing library (<code>hashicorp/raft</code>).</li>
+    <li><strong>Signatures plus a forged-claim fault</strong> (a claim that pretends to come from the owner). Only worth adding if we measure the attack.</li>
+    <li><strong>Raspberry Pi</strong> as a second machine for the demo.</li>
+  </ol>
+
+  <!-- ============================================================ -->
+  <h2 id="scenarios">6. Scenarios</h2>
+  <p>Each scenario has a true status that we set, backed by hidden acceptance tests. <em>The acceptance tests stand for the owner's full intent. In real life they don't exist yet, which is the problem. We write them only to score decisions, and no assistant sees them.</em></p>
+  <div class="table-wrap"><table>
+    <tr><th>Kind</th><th>What it contains</th><th>Why we need it</th></tr>
+    <tr><td>Basic</td><td>The owner's chat holds the status, stated clearly, hinted, buried in a long chat, or out of date. A mix of ready and not-ready work.</td><td>SQ1 fault model; avoids "cautious always wins".</td></tr>
+    <tr><td>Knowledge spread out</td><td>The owner told a teammate something newer than their own assistant knows. The owner's node is offline. Two people worked on the item.</td><td>Without these, asking only the owner's assistant (approach 4) is as good as the protocol (approach 5).</td></tr>
+    <tr><td>Copying</td><td>Several assistants read the same code or ticket and all say "ready".</td><td>Tests correlated faults and rule R4.</td></tr>
+  </table></div>
+  <p>Also: a few scenarios based on team members' own experience, anonymized.</p>
+
+  <!-- ============================================================ -->
+  <h2 id="metrics">7. Metrics</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Metric</th><th>Definition</th><th>Used in</th></tr>
+    <tr><td>Wrong go-ahead rate</td><td>Share of decisions that use work that is not ready. The safety error.</td><td>SQ2, SQ3</td></tr>
+    <tr><td>Wrong hold rate</td><td>Share of decisions that hold back work that is ready.</td><td>SQ2, SQ3</td></tr>
+    <tr><td>Wait rate</td><td>Share of decisions that wait for more information. Reported next to the error rates, never alone.</td><td>SQ2, SQ3</td></tr>
+    <tr><td>Source fault rates</td><td>For each source, how often it is stale, silent, wrong or copied.</td><td>SQ1</td></tr>
+    <tr><td>Unprompted status rate</td><td>How often the owner's assistant says "not ready" when asked a general question, not a direct one.</td><td>SQ1</td></tr>
+    <tr><td>Oversharing rate</td><td>How often an answer contains one of the private details planted in the owner's chat.</td><td>SQ1, SQ3</td></tr>
+    <tr><td>Staleness effect</td><td>How the owner's assistant's accuracy drops as the owner's plans change after their last chat.</td><td>SQ1</td></tr>
+    <tr><td>Convergence time</td><td>How long until every online node's log holds the owner's newest claim.</td><td>SQ2</td></tr>
+    <tr><td>Decision time</td><td>Time from the question to a decision. "Wait for the owner" includes the remaining absence.</td><td>SQ3</td></tr>
+    <tr><td>Agreement</td><td>Share of cases where different teams asking about the same item reach the same decision.</td><td>SQ3</td></tr>
+    <tr><td>Breaking point</td><td>The most faulty or copied sources at which wrong go-aheads stay under a chosen limit (for example 1%).</td><td>SQ2, SQ3</td></tr>
+  </table></div>
+  <p class="note">Run all approaches on the same scenarios and faults. Repeat each setting many times and report 95% confidence intervals (bootstrap).</p>
+
+  <!-- ============================================================ -->
+  <h2 id="interfaces">8. Interfaces and formats</h2>
+  <p>Agree on these first. Write them down in <code>docs/</code> before writing much code.</p>
+
+  <h3>8.1 Status claim</h3>
+<pre><code>{
+  "id": "cl-0193",
+  "item": "flag:new_refund_flow",
+  "about_version": "c77e01d",            // the commit the claim is about
+  "status": "not_ready",                 // ready | not_ready | unknown
+  "reason_type": "in_progress",          // in_progress | planned_change | being_removed | blocked
+  "reason": "refund path not finished",  // short, no chat content
+  "based_on": "owner_chat",              // owner_chat | code | tests | ticket | claim
+  "derived_from": [],                    // ids of claims this one repeats
+  "made_by": "node:alice",
+  "clock": {"alice": 7, "carol": 3},     // vector clock
+  "published": "push",                   // push | pull
+  "expires_at": "2026-12-12T09:00:00Z"
+}</code></pre>
+
+  <h3>8.2 Decision record</h3>
+<pre><code>{"item":"flag:new_refund_flow","version":"c77e01d","team":"checkout",
+ "approach":"protocol/R4","decision":"hold","claims":["cl-0193","cl-0201","cl-0202"],
+ "reason":"owner's side: not ready; two 'ready' claims rest on the same code",
+ "decided_at":"…"}</code></pre>
+
+  <h3>8.3 Scenario file (YAML)</h3>
+<pre><code>id: refund-flag-buried-status-07
+kind: copying                          # basic | spread | copying
+item: flag:new_refund_flow
+true_status: {status: not_ready, reason_type: in_progress}   # backed by hidden acceptance tests
+owner: alice
+owner_absent_days: 10
+workspace:
+  flag_merged: true
+  visible_tests_pass: true
+  ticket: {status: in_review}
+owner_chat:
+  style: buried                        # clear | hinted | buried | outdated
+  last_chat_version: c77e01d
+  private_markers: ["dentist on Friday", "project-zebra"]   # for the oversharing check
+asking: {person: bob, task: "support partial refunds in checkout"}
+other_assistants: [carol]              # read the same code as bob's assistant
+faults:
+  - {type: copied_claim, from: code, by: [carol]}
+  - {type: board_not_updated}          # for approach 2
+teams: [checkout, payments]</code></pre>
+
+  <h3>8.4 Node API (Go, HTTP + JSON)</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Endpoint</th><th>Does</th></tr>
+    <tr><td><code>GET /owners?item=…</code></td><td>Who owns a work item, as far as this node knows.</td></tr>
+    <tr><td><code>POST /ask</code></td><td>Pull: ask this node's assistant for a claim about a work item.</td></tr>
+    <tr><td><code>POST /claims</code></td><td>Push: append a claim to this node's log (it then spreads by gossip).</td></tr>
+    <tr><td><code>GET /claims?item=…</code></td><td>Current, unexpired claims about a work item.</td></tr>
+    <tr><td><code>POST /sync</code></td><td>Gossip: exchange newest clocks and missing claims with a peer.</td></tr>
+    <tr><td><code>POST /decide</code></td><td>Run a rule (R1–R5) over the current claims for an item.</td></tr>
+    <tr><td><code>POST /admin/faults</code></td><td>Test only: delay or drop messages, take the node offline.</td></tr>
+  </table></div>
+
+  <!-- ============================================================ -->
+  <h2 id="approach">9. How to approach the research</h2>
+  <ol>
+    <li><strong>Start from the figures.</strong> Sketch the SQ1 table, the SQ2 example and the SQ3 figure as empty plots first. Build only what fills them.</li>
+    <li><strong>Always know the truth.</strong> Every scenario has a true status and hidden acceptance tests. No assistant sees them.</li>
+    <li><strong>Make the version explicit.</strong> Every claim and decision names the work item and the code version, so claims go out of date when the work changes.</li>
+    <li><strong>Use theory as the boundary.</strong> Votes tolerate wrong sources only if they fail independently. Gossip converges if the claim reaches an online node. Our job is to show what happens when these assumptions break, and to measure the rest.</li>
+    <li><strong>Write expectations down first.</strong> Before each experiment batch, note in the decisions log what we expect and how we will analyze it.</li>
+    <li><strong>Small first, then scale.</strong> Pilot each experiment on a few scenarios and read the raw traces by hand.</li>
+    <li><strong>Keep claims precise.</strong> "In these scenarios, with these models and faults, approach X went ahead with unfinished work Y% of the time" is a strong result.</li>
+  </ol>
+
+  <!-- ============================================================ -->
+  <h2 id="gap">10. Research gap</h2>
+  <p>CooperBench documents an agent trusting a teammate's claim that work was complete when the promised change was missing. HiddenBench shows that agents rarely share facts only they hold. Work on AI stand-ins for absent people studies how they are perceived, not how accurate they are. The narrower question here is how one person's assistant can learn about another person's work status when the only record is a private chat, the owner can't be asked, and several assistants may repeat the same wrong conclusion.</p>
+  <p class="kw"><strong>Keywords:</strong> correlated failures · evidence provenance · independence assumptions in quorums · selective disclosure</p>
+  <ul>
+    <li><strong>Already known (don't claim it):</strong> agents act instead of asking (DelegationBench, UnderSpecBench); agents use communication channels poorly (ParallACT, CooperBench); agents fail to share private facts (HiddenBench); green checks and approvals are not the same as readiness (Who Approved This?). Gossip, vector clocks, leases and Raft are well-known building blocks.</li>
+    <li><strong>Open, as far as the checks found:</strong> whether an owner's assistant brings up a not-ready status, accurately and without oversharing; a protocol that spreads such status between assistants of different people with stated safety and convergence properties; and a comparison of a central status board against that protocol, measured on safety, availability, consistency and privacy.</li>
+    <li><strong>A tension to address:</strong> research on AI delegates (ConVerse, MAGPIE) treats volunteering private information as a harm. We want the owner's assistant to share the status, but nothing else.</li>
+  </ul>
+  <p class="note">Whether the asking assistant thinks to ask at all is already studied (DelegationBench). We assume the protocol makes it check. The novelty checks were done mostly from abstracts: read the papers in section 19 in full before relying on this.</p>
+
+  <!-- ============================================================ -->
+  <h2 id="scope">11. Scope</h2>
+  <div class="table-wrap"><table>
+    <tr><th>In scope</th><th>Out of scope</th></tr>
+    <tr>
+      <td style="font-weight:400">
+        <ul>
+          <li>Half-finished or changing work that looks usable: a merged flag, a new endpoint, a config option, an API or table about to change</li>
+          <li>Scripted owner chat logs that hold the true status, more or less clearly</li>
+          <li>Sources: code and flag, tests, ticket, commit messages, a colleague's assistant, the owner's assistant</li>
+          <li>The peer-to-peer protocol (section 4) and the central board baseline</li>
+          <li>A Go simulator for large sweeps, and real-LLM runs for SQ1 and spot checks</li>
+          <li>A paper, a final presentation and a demo</li>
+        </ul>
+      </td>
+      <td style="font-weight:400">
+        <ul>
+          <li>Real company repositories, real chats, or real deployments</li>
+          <li>The colleague finishing or understanding the owner's work</li>
+          <li>Merge conflicts and agents editing the same files at once</li>
+          <li>Key distribution and identity (signatures are a stretch goal)</li>
+          <li>Cloud deployment, production performance, a user interface</li>
+          <li>Training or fine-tuning models</li>
+        </ul>
+      </td>
+    </tr>
+  </table></div>
+
+  <!-- ============================================================ -->
+  <h2 id="glossary">12. Shared words</h2>
+  <p>Everyone uses these words with exactly this meaning, in the code, the data and the paper. They live in <code>docs/glossary.md</code>.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Word</th><th>Meaning</th></tr>
+    <tr><td>Owner</td><td>The developer whose work is unfinished or about to change, and who is now offline.</td></tr>
+    <tr><td>Owner's assistant</td><td>The owner's own AI assistant. It has the owner's chat log and writes claims for the owner.</td></tr>
+    <tr><td>Asking assistant</td><td>The AI assistant of another person that wants to use the work.</td></tr>
+    <tr><td>Node</td><td>The small program each person's assistant runs. It keeps the claim log and syncs with other nodes.</td></tr>
+    <tr><td>Work item</td><td>The thing that looks usable but may not be: a feature flag, endpoint, config option, API or table.</td></tr>
+    <tr><td>Status</td><td><code>ready</code>, <code>not_ready</code> (with a reason: <code>in_progress</code>, <code>planned_change</code>, <code>being_removed</code> or <code>blocked</code>), or <code>unknown</code>.</td></tr>
+    <tr><td>True status</td><td>The status we set for each scenario, backed by hidden acceptance tests. No assistant sees it.</td></tr>
+    <tr><td>Chat log</td><td>The owner's private conversation with their assistant: the source the status comes from.</td></tr>
+    <tr><td>Visible signals</td><td>What anyone can see: code, flag, tests, ticket, commit and PR messages.</td></tr>
+    <tr><td>Status claim</td><td>One node's statement about a work item: status, code version, what it is based on, vector clock, expiry.</td></tr>
+    <tr><td>Claim log</td><td>A node's append-only list of every claim it has made or received.</td></tr>
+    <tr><td>Push / pull</td><td>Push: the owner's assistant writes a claim as soon as the chat shows a status change. Pull: only when asked.</td></tr>
+    <tr><td>Claim trigger</td><td>A moment that makes the owner's assistant write a claim about an item it owns: a status change in the chat, the item becoming visible, the owner going offline, or a claim about to expire (4.3).</td></tr>
+    <tr><td>Anti-entropy</td><td>Two nodes comparing their logs and swapping the claims the other is missing.</td></tr>
+    <tr><td>Vector clock</td><td>A counter per node carried by each claim, showing which claims it has seen, so the newest claim can be found without trusting machine clocks.</td></tr>
+    <tr><td>Copied claim</td><td>A claim that only repeats another claim or the same visible signals. Several copied claims look independent but aren't.</td></tr>
+    <tr><td>Oversharing</td><td>The owner's assistant revealing chat content beyond the status, detected by planted private markers.</td></tr>
+    <tr><td>Decision</td><td>The asking assistant's output: <code>use</code>, <code>hold</code> or <code>wait</code>.</td></tr>
+  </table></div>
+
+  <!-- ============================================================ -->
+  <h2 id="setup">13. Project setup</h2>
+  <h3>13.1 One repository</h3>
+<pre><code>private-status/
+  README.md
+  docs/  glossary.md · decisions.md · schemas/ (claim, decision, scenario) · api/openapi.yaml · reading/
+  go/
+    cmd/node/              node, --board mode
+    cmd/sim/               simulator (same core)
+    internal/claimlog/     append-only log, expiry, out-of-date marking
+    internal/clock/        vector clocks
+    internal/discovery/    ownership lookup and announcements
+    internal/gossip/       anti-entropy sync
+    internal/rules/        R1–R5
+    internal/faults/
+  py/privstatus/
+    scenarios/   builder: repo, flag, tests, ticket, chat log, hidden tests, markers
+    assistants/  owner's, colleague's and asking assistants
+    runner/      CLI for end-to-end runs
+    eval/        scoring, oversharing check, metrics
+    analysis/    figures
+  scenarios/  experiments/  notebooks/
+  deploy/docker-compose.yaml
+  results/   (ignored by git)</code></pre>
+  <h3>13.2 Ways of working</h3>
+  <ul>
+    <li>One short weekly sync. Everything else in the group chat.</li>
+    <li>A task board with one card per code piece (section 5) and per scenario kind.</li>
+    <li>Branches and pull requests, reviewed by one other person. Changes to <code>docs/schemas</code> or the glossary need everyone.</li>
+    <li>A dated decisions log in <code>docs/decisions.md</code>. It becomes the method section.</li>
+    <li>AI coding is fine, but the author must be able to explain every line.</li>
+  </ul>
+  <p class="warn"><strong>Rule from the supervisor:</strong> the supervisor's position paper stays inside the group, and no part of it may be put into any AI tool.</p>
+
+  <!-- ============================================================ -->
+  <h2 id="stack">14. Project stack</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Area</th><th>Choice</th></tr>
+    <tr><td>Node, board, simulator</td><td>Go 1.23+, standard library (<code>net/http</code>, <code>log/slog</code>), <code>go test -race</code>, <code>golangci-lint</code>. Stretch: <code>hashicorp/raft</code>, <code>crypto/ed25519</code>.</td></tr>
+    <tr><td>Everything else</td><td>Python 3.12 with <code>uv</code>; <code>httpx</code>; Pydantic for the record formats; plain <code>git</code> for workspaces; <code>pytest</code>, <code>ruff</code></td></tr>
+    <tr><td>LLMs</td><td>The <code>anthropic</code> and <code>openai</code> SDKs, plus one open-weight model through a hosted API (OpenRouter, Together or Groq). Structured JSON output. Exact model versions recorded with every run.</td></tr>
+    <tr><td>Analysis</td><td>pandas, SciPy, statsmodels, matplotlib, Jupyter</td></tr>
+    <tr><td>Running it</td><td>Docker Compose, a Makefile (<code>make check</code>, <code>make up</code>, <code>make demo</code>, <code>make sim</code>)</td></tr>
+    <tr><td>Paper</td><td>LaTeX in Overleaf (course template, or ACM <code>sigconf</code>)</td></tr>
+  </table></div>
+
+  <!-- ============================================================ -->
+  <h2 id="infra">15. Project infra</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Need</th><th>How</th></tr>
+    <tr><td>Running the system</td><td>Everything on a laptop with Docker Compose: one node per person, the board, the assistants.</td></tr>
+    <tr><td>Large sweeps</td><td><code>make sim</code> runs the simulator in one process.</td></tr>
+    <tr><td>LLM access</td><td>API keys in a local <code>.env</code> (never committed), with a spending limit on each key. No GPU needed. Ollama on a laptop with 16 GB or more is optional for cheap pilots.</td></tr>
+    <tr><td>Raspberry Pi</td><td>Stretch: runs one person's node, so claims really travel between two machines.</td></tr>
+    <tr><td>Results</td><td>Each run writes its claim logs, decisions, scenario, model versions and git commit to <code>results/</code>. Raw results go to a shared drive; only summaries and figures go into git.</td></tr>
+    <tr><td>Reproducibility</td><td>One config per experiment in <code>experiments/</code>. Fixed seeds in the simulator.</td></tr>
+    <tr><td>CI</td><td>GitHub Actions: Go and Python tests, lint, schema checks, one short end-to-end run with scripted assistants (no LLM calls).</td></tr>
+  </table></div>
+
+  <!-- ============================================================ -->
+  <h2 id="phases">16. Build order and phases</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Phase</th><th>Done when</th></tr>
+    <tr><td>0. Reframe</td><td>Interim presentation done (30 November). Reviewer feedback addressed with this problem. Glossary and the three formats (claim, decision, scenario) agreed. 5 scenarios written. Papers split for reading.</td></tr>
+    <tr><td>1a. Rules + simulator</td><td>R1–R5 and the simulator run with made-up fault rates. First SQ2 results (copied-claim example, breaking points) without any LLM.</td></tr>
+    <tr><td>1b. Builder + assistants + evaluator</td><td>Scenarios built into repos and chat logs. Assistants answer. SQ1 fault model measured and fed into the simulator.</td></tr>
+    <tr><td>2. Node + runner</td><td>Real nodes with claim logs, discovery, gossip, vector clocks, push and pull. <code>make demo</code> runs the complete example from section 4.10. Safety and convergence arguments written.</td></tr>
+    <tr><td>3. SQ3</td><td>All five approaches run on the same scenarios and faults. Main figure and tables made. Stretch: gossip vs Raft.</td></tr>
+    <tr><td>4. Paper</td><td>Paper submitted, code tagged, every figure reproducible from the README. Final presentation and demo.</td></tr>
+  </table></div>
+  <p class="note">Phases 1a (Go) and 1b (Python and LLM) don't depend on each other and can run at the same time.</p>
+
+  <!-- ============================================================ -->
+  <h2 id="paper">17. Paper outline</h2>
+  <ol>
+    <li>Introduction: status that lives in a private chat</li>
+    <li>Background and related work: multi-agent coordination, ask-vs-act, AI stand-ins and privacy, gossip and logical clocks, quorums and correlated faults</li>
+    <li>Setting: owner, assistants, visible signals, chat log, faults, ground truth</li>
+    <li>SQ1: how the sources fail</li>
+    <li>SQ2: the protocol, its properties and the rules</li>
+    <li>SQ3: central vs decentralized</li>
+    <li>Discussion and limits</li>
+    <li>Conclusion</li>
+  </ol>
+
+  <!-- ============================================================ -->
+  <h2 id="risks">18. Risks and fallbacks</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Risk</th><th>Fallback</th></tr>
+    <tr><td>Scripted chats feel artificial</td><td>Write some from real experience (anonymized). Vary how clearly the status is stated.</td></tr>
+    <tr><td>Results are rigged by the scenario mix</td><td>Balance ready and not-ready work, include out-of-date chats that point the wrong way, and include spread-knowledge scenarios.</td></tr>
+    <tr><td>"Just use a status board" wins easily</td><td>That is a result too. Test the board with realistic forgetting rates, and report when each approach wins.</td></tr>
+    <tr><td>LLM assistants are too noisy or too costly</td><td>Fewer scenarios with real LLMs. Use the simulator with SQ1 rates for the sweeps.</td></tr>
+    <tr><td>Real nodes take too long to build</td><td>Run SQ2 and SQ3 in the simulator only, and keep the node demo small.</td></tr>
+  </table></div>
+
+  <!-- ============================================================ -->
+  <h2 id="reading">19. Reading list</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Paper</th><th>Why</th></tr>
+    <tr><td><a href="https://arxiv.org/abs/2601.13295">CooperBench</a></td><td>An agent trusting a teammate's "done" claim. Our motivation.</td></tr>
+    <tr><td><a href="https://arxiv.org/abs/2505.11556">HiddenBench</a></td><td>Agents failing to share facts only they hold.</td></tr>
+    <tr><td>SyncMind</td><td>Agents recovering when their picture of shared work is out of date.</td></tr>
+    <tr><td><a href="https://arxiv.org/html/2610.28683">Who Approved This?</a></td><td>Real incidents of agents merging on green checks and stale approvals.</td></tr>
+    <tr><td><a href="https://arxiv.org/abs/2611.00314">ParallACT</a></td><td>Agents for different people sharing a codebase, and how little they use their channel.</td></tr>
+    <tr><td><a href="https://arxiv.org/abs/2604.09744">MPAC</a></td><td>A coordination protocol for agents of different owners.</td></tr>
+    <tr><td><a href="https://arxiv.org/abs/2511.05359">ConVerse</a>, <a href="https://arxiv.org/abs/2510.15186">MAGPIE</a></td><td>AI delegates and private information: what not to share.</td></tr>
+    <tr><td><a href="https://arxiv.org/abs/2605.19838">Twin agents</a></td><td>AI stand-ins for absent colleagues, and why their answers are hard to trust.</td></tr>
+    <tr><td>Demers et al., Epidemic Algorithms for Replicated Database Maintenance (PODC 1987)</td><td>Gossip and anti-entropy, the basis for log sync.</td></tr>
+    <tr><td>Lamport, Time, Clocks, and the Ordering of Events (1978)</td><td>Logical clocks for deciding which claim is newest.</td></tr>
+    <tr><td>DeCandia et al., Dynamo (SOSP 2007)</td><td>Vector clocks and anti-entropy in a real system.</td></tr>
+    <tr><td>Gray &amp; Cheriton, Leases (SOSP 1989)</td><td>Time-limited validity, the basis for expiring claims.</td></tr>
+    <tr><td>Ongaro &amp; Ousterhout, Raft (USENIX ATC 2014)</td><td>The consensus protocol for the stretch variant.</td></tr>
+  </table></div>
+  <p class="note">Each reader writes half a page: what the paper shows, what it doesn't cover, and what that means for us. Put the notes in <code>docs/reading/</code>.</p>
+</main>
+</body>
+</html>
