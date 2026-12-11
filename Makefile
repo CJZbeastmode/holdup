@@ -1,5 +1,5 @@
 # Run `make check` before every PR. Go checks run in Docker if Go isn't installed.
-.PHONY: help check go-check py-check fmt up demo sim
+.PHONY: help check go-check py-check fmt up demo sim scenarios
 
 GO_IMAGE ?= golang:1.23
 ifeq ($(shell command -v go 2>/dev/null),)
@@ -14,6 +14,7 @@ help:
 	@echo "make up      start nodes + board (phase 2)"
 	@echo "make demo    run the end-to-end example (phase 2)"
 	@echo "make sim     run simulator sweeps in experiments/ and summarize (EXP=name for one)"
+	@echo "make scenarios  build scenarios/*.yaml into build/ (IDS=\"a b\" for some)"
 
 check: go-check py-check
 
@@ -36,3 +37,7 @@ EXP ?= $(basename $(notdir $(wildcard experiments/*.json)))
 sim:
 	@for e in $(EXP); do $(GO_RUN) go run ./cmd/sim -config ../experiments/$$e.json -out ../results || exit 1; done
 	cd py && uv run python -m privstatus.analysis.sim_summary $(addprefix ../results/,$(addsuffix .csv,$(EXP)))
+
+# Builds every scenario (or IDS="refund-flag-clear-01 ...") into build/<id>/.
+scenarios:
+	cd py && uv run python -m privstatus.scenarios $(IDS)

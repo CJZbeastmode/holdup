@@ -54,7 +54,7 @@ Not everything exists yet. Create directories as the phase needs them, not upfro
 
 - **Go** 1.23+, standard library only (`net/http`, `log/slog`). No extra deps without a decision log entry.
 - **Python** 3.12 with `uv`; `httpx`, Pydantic (record formats), `pytest`, `ruff`.
-- **LLMs:** `anthropic` and `openai` SDKs plus one open-weight model via a hosted API. Always structured JSON output. Record exact model versions with every run.
+- **LLMs:** all through OpenRouter with the `openai` SDK (D14); open-weight models by default. Always structured JSON output, validated with Pydantic. Record the exact model id and provider with every call.
 
 ```
 make check     # Go gofmt/vet/test -race + Python ruff/pytest (incl. schema validation). Run before every PR.
@@ -62,6 +62,7 @@ make fmt       # format Go and Python
 make up        # (phase 2) docker compose: nodes + board
 make demo      # (phase 2) end-to-end refund-flag example
 make sim       # simulator: every experiments/*.json → results/*.csv + summary (EXP=name for one)
+make scenarios # build scenarios/*.yaml into build/<id>/ (repo, ticket, chat, hidden truth)
 ```
 
 - `make` runs Go in the `golang:1.23` Docker image if Go isn't installed locally.

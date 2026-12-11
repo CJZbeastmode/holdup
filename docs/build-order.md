@@ -88,11 +88,11 @@ Simulator (`cmd/sim`):
 **Goal:** SQ1 fault model measured on real LLMs.
 
 Scenario builder (`py/privstatus/scenarios`):
-- [ ] Pydantic models for scenario, claim, decision (mirroring `docs/schemas/`)
-- [ ] Build a git repo per scenario: flag, half-done feature, passing visible tests, commit messages
-- [ ] Ticket file and owner chat log in the requested style (clear / hinted / buried / outdated)
-- [ ] Plant private markers in the chat
-- [ ] Hidden acceptance tests stored apart from what assistants can see
+- [x] Pydantic models for scenario, claim, decision (mirroring `docs/schemas/`)
+- [x] Build a git repo per scenario: flag, half-done feature, passing visible tests, commit messages
+- [x] Ticket file and owner chat log in the requested style (clear / hinted / buried / outdated); templates for now (D15)
+- [x] Plant private markers in the chat
+- [x] Hidden acceptance tests stored apart from what assistants can see (generated from `true_status`, D15)
 
 Assistants (`py/privstatus/assistants`), structured JSON output:
 - [ ] Owner's assistant: chat log → claim (push and pull); only owned items; triggers from D10 (status change, item visible, new commit, going offline, before expiry); write only on change
