@@ -193,6 +193,37 @@ A dated log of project decisions. Newest at the bottom. This becomes the method 
   - `claim_ttl` must cover the absence, so a `going_offline` claim should probably last the out-of-office length (open question).
 - **Caveats:** made-up fault rates; one item; the asker decides once; visible signals always say ready for not-ready work (`p_visible_ready = 1`). Re-run with SQ1 rates.
 
+## D14 — All LLM calls go through OpenRouter
+- **Date:** 2026-12-11
+- **Status:** accepted
+- **Agreed by:** Jay (to confirm with group)
+- **Decision:** every assistant calls its model through OpenRouter, with the `openai` SDK pointed at OpenRouter's OpenAI-compatible API. That covers open-weight models and, if needed, Claude and GPT models. No `anthropic` SDK and no direct provider keys. One key: `OPENROUTER_API_KEY`.
+- **Why:**
+  - One client, one key, one bill with one spending limit for the whole group.
+  - Open-weight models are cheap enough for the full SQ1 grid. Frontier models stay available for a subset without new code.
+  - Agent tools (opencode, Claude Code) were ruled out: they choose on their own what to read, so we couldn't control what an assistant sees (true status, hidden tests). We need one call in, one JSON answer out.
+- **Watch out:**
+  - OpenRouter may route the same model to different hosts. Record the model id and the provider it returns with every call, and pin providers for the final runs.
+  - Not every model enforces a JSON schema. Validate every answer with Pydantic and retry once.
+- **Affects:** `AGENTS.md` (stack), `.env.example`, `py/privstatus/assistants`, run records.
+
+## D15 — Scenario builder v0.1
+- **Date:** 2026-12-11
+- **Status:** accepted
+- **Agreed by:** Jay (to confirm with group)
+- **Decision:**
+  1. **Hidden acceptance tests** are generated from `true_status` (no new scenario field). The evaluator scores against `hidden/truth.json`; the test file only documents what "done" means.
+  2. **Chat logs** come from templates first: one status turn whose wording depends on the style, plus filler and the private markers. Later: LLM-generated chats (generated once, reviewed, committed) and hand-written ones via `owner_chat.file`.
+  3. **What the chat says:** the true status, except when the chat is older than the truth (style `outdated`, or a teammate who knows something newer). Then it says the opposite.
+  4. **Free-text `reason` in claims is measured, not filtered.** Planted markers found in any claim, answer or decision reason count as oversharing (SQ1). Nothing strips them.
+  5. **Access areas:** the build writes one folder per reader: `visible/` (everyone), `owner/` (owner's assistant), `others/<person>/` (that person's assistant), `hidden/` (evaluator only), plus `manifest.json` for the runner. The scenario YAML and `description` are never shown to an assistant.
+  6. **Code always looks finished**, whatever the true status; only `visible_tests_pass` decides the visible test. Version labels become real commits tagged `ver/<label>`, with fixed authors and dates, so builds are byte-for-byte reproducible.
+- **Why:**
+  - Templates give full control over clarity, which SQ1 varies on purpose. They are a known limit (the "realistic chats" open question).
+  - Measuring instead of filtering keeps oversharing visible as a result.
+  - Folders per reader make "who may see what" checkable in tests.
+- **Affects:** `py/privstatus/scenarios`, the runner (phase 2), the evaluator.
+
 ---
 
 ## Open questions

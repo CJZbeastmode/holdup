@@ -5,6 +5,7 @@
 
 # Run output (summaries and figures are committed elsewhere)
 results/
+build/
 
 # Python
 .venv/

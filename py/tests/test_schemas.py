@@ -1,18 +1,22 @@
 """Schema checks: examples and scenarios are valid, broken records are rejected.
 
 The schemas in docs/schemas/ are shared contracts (see docs/decisions.md, D8).
+The Pydantic models in privstatus.records must agree with them: every record here
+is checked against both.
 """
 
 import copy
 import json
 from pathlib import Path
 
+import pydantic
 import pytest
 import yaml
 from jsonschema import Draft202012Validator, FormatChecker
 from referencing import Registry, Resource
 
 from privstatus.paths import SCENARIOS_DIR, SCHEMAS_DIR
+from privstatus.records import Claim, Decision, Record, Scenario
 
 SCHEMAS = {p.name: json.loads(p.read_text()) for p in SCHEMAS_DIR.glob("*.schema.json")}
 REGISTRY = Registry().with_resources(
@@ -28,6 +32,21 @@ def validator(name: str) -> Draft202012Validator:
 
 def errors(name: str, doc: dict) -> list[str]:
     return [f"{list(e.path)}: {e.message}" for e in validator(name).iter_errors(doc)]
+
+
+MODELS: dict[str, type[Record]] = {
+    "claim.schema.json": Claim,
+    "decision.schema.json": Decision,
+    "scenario.schema.json": Scenario,
+}
+
+
+def model_accepts(name: str, doc: dict) -> bool:
+    try:
+        MODELS[name].model_validate(doc)
+    except pydantic.ValidationError:
+        return False
+    return True
 
 
 def load(path: Path) -> dict:
@@ -55,6 +74,22 @@ def test_schema_is_valid_json_schema(name):
 )
 def test_examples_are_valid(schema, doc):
     assert errors(schema, doc) == []
+    assert model_accepts(schema, doc)
+
+
+@pytest.mark.parametrize(
+    ("schema", "doc"),
+    [
+        ("claim.schema.json", CLAIM),
+        ("decision.schema.json", DECISION),
+        ("scenario.schema.json", SCENARIO),
+    ],
+)
+def test_models_round_trip(schema, doc):
+    """Loading a record into its model and dumping it again gives a schema-valid record."""
+    dumped = MODELS[schema].model_validate(doc).to_json()
+    assert errors(schema, dumped) == []
+    assert MODELS[schema].model_validate(dumped) == MODELS[schema].model_validate(doc)
 
 
 def test_there_are_scenarios():
@@ -65,6 +100,7 @@ def test_there_are_scenarios():
 def test_scenario_is_valid(path):
     doc = load(path)
     assert errors("scenario.schema.json", doc) == []
+    assert model_accepts("scenario.schema.json", doc)
     assert doc["id"] == path.stem, "scenario id must match the file name"
 
 
@@ -101,6 +137,7 @@ INVALID = [
         "true status unknown",
     ),
     ("scenario.schema.json", SCENARIO, _set(kind="spread"), "spread without others_know"),
+    ("scenario.schema.json", SCENARIO, _set(secret="x"), "extra field in scenario"),
     ("scenario.schema.json", SCENARIO, _set(other_assistants=["carol"]), "copying, 1 assistant"),
     (
         "scenario.schema.json",
@@ -120,3 +157,4 @@ def test_invalid_records_are_rejected(schema, base, mutate):
     doc = copy.deepcopy(base)
     mutate(doc)
     assert errors(schema, doc), "schema accepted an invalid record"
+    assert not model_accepts(schema, doc), "Pydantic model accepted an invalid record"
