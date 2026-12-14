@@ -99,7 +99,7 @@ Assistants (`py/privstatus/assistants`), structured JSON output:
 - [ ] Colleague's assistant: repo + ticket → claim (`based_on: code | tests | ticket`); `owner_told` trigger → claim with `based_on: owner_said`
 - [ ] Claim lifetime (`claim_ttl`) as an experiment setting
 - [ ] Asking assistant: task + claims → `use | hold | wait`
-- [ ] Scripted (non-LLM) versions of all three, for CI and tests
+- [x] Scripted (non-LLM) versions of all three, for CI and tests (`assistants/scripted.py`)
 - [ ] Model + version recorded with every call
 
 Evaluator (`py/privstatus/eval`):
