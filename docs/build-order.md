@@ -42,7 +42,7 @@ Phase 0  Foundations ──┬──> Phase 1a  Rules + simulator (Go)          
 - [x] `docs/schemas/claim.schema.json` (draft v0.1, D8; needs group sign-off)
 - [x] `docs/schemas/decision.schema.json` (draft v0.1, D8; needs group sign-off)
 - [x] `docs/schemas/scenario.schema.json` (draft v0.1, D8; needs group sign-off)
-- [ ] `docs/api/openapi.yaml` for the node API (§8.4): can be a draft, finalized in phase 2
+- [x] `docs/api/openapi.yaml` for the node API (§8.4): draft v0.1 (D17), needs group sign-off
 - [x] `docs/decisions.md` started (dated entries)
 - [x] 5 scenario YAMLs in `scenarios/`, covering all three kinds (basic, spread, copying) and both ready and not-ready
 - [ ] Empty plots sketched for SQ1 table, SQ2 example, SQ3 main figure
@@ -127,13 +127,13 @@ Scenarios:
 
 Node (`go/cmd/node`):
 - [x] Claim log persisted to one append-only file; reload on start (`claimlog.Open`)
-- [ ] HTTP API from §8.4: `/owners`, `/ask`, `/claims` (GET, POST), `/sync`, `/decide`, `/admin/faults`
-- [ ] `internal/discovery`: owner from repo (flag author, ownership files, recent commits) + "I own" announcements
-- [x] `internal/gossip`: anti-entropy round with a peer (exchange clocks, send missing claims); simulator switched to this package (byte-identical results). Periodic loop over HTTP: 2b
-- [ ] Out-of-date marking when new commits touch an item
-- [ ] Push and pull modes
-- [ ] `--board` mode: central status board baseline, with "owner forgot" and "board down" faults
-- [ ] `internal/faults`: delay / drop / offline switches
+- [x] HTTP API from §8.4: `/owners`, `/ask`, `/claims` (GET, POST), `/sync`, `/decide`, `/admin/faults` (`internal/node`, D17)
+- [x] `internal/discovery`: owner from `OWNERS`, repo history, and `owner_chat` claims (instead of announcements, D17)
+- [x] `internal/gossip`: anti-entropy round with a peer (exchange clocks, send missing claims); simulator switched to this package (byte-identical results). Periodic loop over HTTP in `internal/node`
+- [x] Out-of-date marking when new commits touch an item (asker's version in `/decide`; D11, D17)
+- [x] Push and pull modes (`POST /claims`; `POST /ask` through the assistant hook)
+- [x] `--board` mode: central status board baseline ("owner forgot" = runner doesn't write; "board down" = offline switch)
+- [x] `internal/faults`: delay / drop / offline switches
 
 Runner (`py/privstatus/runner`):
 - [ ] CLI: build scenario → start nodes (Docker Compose) → run assistants → record claims + decisions to `results/` (with scenario, model versions, git commit)

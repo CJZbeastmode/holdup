@@ -33,3 +33,6 @@ go/bin/
 
 # Others
 TODO
+
+# Node claim logs (default --data)
+data/
