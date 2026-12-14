@@ -1,4 +1,5 @@
-from privstatus.analysis.sim_summary import Table, bootstrap_ci, summarize
+from privstatus.analysis.sim_summary import summarize
+from privstatus.eval.stats import Table, bootstrap_ci
 
 
 def row(rule, x, truth, decision):
