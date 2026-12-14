@@ -1,0 +1,11 @@
+{
+  "name": "sq3-loss-early",
+  "seed": 16,
+  "trials": 2000,
+  "approaches": ["visible_only", "board", "wait_owner", "owner_only", "protocol"],
+  "rules": ["R1", "R2", "R3", "R4", "R5"],
+  "k": [1],
+  "owner_said_is_owner": [false],
+  "base": {"askers": 2, "ask_at_hours": 25},
+  "sweep": {"p_drop": [0, 0.2, 0.4, 0.6, 0.8]}
+}

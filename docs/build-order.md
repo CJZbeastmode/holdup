@@ -156,15 +156,15 @@ Writing:
 
 - [x] Runner supports all five approaches (§1, SQ3): visible signals only · central board · wait for owner · ask only the owner's assistant · protocol (R1–R5) (live runner and simulator)
 - [x] Same scenarios and same faults for every approach (simulator: every trial decides with all five, D19; live runner: every scenario)
-- [ ] Sweeps in the simulator: number of stale / copied sources, board forgetting rate, owner absence (configs `experiments/sq3-*.json` in place; results: 3c)
+- [x] Sweeps in the simulator: number of stale / copied sources, board forgetting rate, owner absence, message loss (`experiments/sq3-*.json`; D19–D21)
 - [ ] Spot-check runs with real LLMs on a subset
-- [ ] Metrics (§7): wrong go-ahead, wrong hold, wait rate, decision time, agreement, privacy leaks, breaking point
-- [ ] Main figure: safety vs availability per approach as faults grow
-- [ ] Decision table (counts) for every approach
-- [ ] Table: consistency, decision time, privacy
+- [x] Metrics (§7): wrong go-ahead, wrong hold, wait rate, decision time, agreement, privacy leaks, breaking point (`sim_summary`, `analysis/sq3.py`, `eval`)
+- [x] Main figure: safety vs availability per approach as faults grow (`make figures` → `results/figures/sq3-main.png`)
+- [x] Decision table (counts) for every approach (`sq3-tables.md`)
+- [x] Table: consistency, decision time, privacy (`sq3-tables.md`; privacy from an SQ1 run)
 - [ ] Stretch: gossip vs Raft (`hashicorp/raft`)
 
-**Done when:** main figure and tables are final and reproducible from `experiments/` configs.
+**Done when:** main figure and tables are final and reproducible from `experiments/` configs. Code ✅ (D21); final numbers need the SQ1 rates.
 
 ---
 
