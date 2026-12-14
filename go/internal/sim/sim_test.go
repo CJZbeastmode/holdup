@@ -194,13 +194,17 @@ func TestRunConfigCSV(t *testing.T) {
 	}
 }
 
-// Every config in experiments/ must load.
+// Every simulator config in experiments/ must load. sq1-* configs are for the
+// Python SQ1 runner, not the simulator.
 func TestExperimentConfigsLoad(t *testing.T) {
 	paths, _ := filepath.Glob("../../../experiments/*.json")
 	if len(paths) == 0 {
 		t.Skip("no experiment configs")
 	}
 	for _, p := range paths {
+		if strings.HasPrefix(filepath.Base(p), "sq1-") {
+			continue
+		}
 		if _, err := LoadConfig(p); err != nil {
 			t.Errorf("%v", err)
 		}
