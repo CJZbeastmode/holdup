@@ -171,7 +171,7 @@ Writing:
 ## Phase 4 — Paper, code, demo
 
 - [ ] Paper (outline §17) in Overleaf
-- [ ] README: how to reproduce every figure
+- [x] README: how to reproduce every figure ("Reproduce the results")
 - [ ] Code tagged; scenario dataset published with true statuses
 - [ ] Final presentation and live demo (owner goes offline → claim spreads → other team holds)
 
