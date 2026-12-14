@@ -37,9 +37,25 @@ Time is in simulated hours from the moment the item is merged (t = 0).
 4. **Told teammates** (`told_teammates`) publish the truth as `owner_said` at a random time while the owner is online.
 5. **Extra nodes** (`extra_nodes`) only relay.
 6. **Every hour:** claims due that hour are made, then each online node does one anti-entropy round (`gossip.Round`) with one random online peer. With `p_drop` the whole sync is dropped. Only whole syncs are dropped, so logs never have gaps (see the claimlog README).
-7. **At `ask_at_hours`** the asker runs every rule in the config on what its log holds.
+7. **At `ask_at_hours`** every asking node (`askers`, one per team) decides with every approach in the config (below).
 
 All claims last `claim_ttl_hours`.
+
+## Approaches (SQ3, D19)
+
+`"approaches"` in the config (default: only `protocol`):
+
+| Approach | Decision |
+|---|---|
+| `visible_only` | visible signals say ready → use, else hold |
+| `board` | the owner writes the true status by hand at merge time, or forgets (`p_board_forget`). Board down (`p_board_down`), no entry, or an entry about another version → wait; else the entry decides |
+| `wait_owner` | always wait |
+| `owner_only` | pull to the owner's node: offline while the owner is away (D9), so wait |
+| `protocol` | each rule run on the asker's own log |
+
+**Decision time** (`decision_time_h`): 0 for use or hold; a wait lasts until `owner_back_hours`. With `askers >= 2`, teams decide on their own logs, so the summary can report **agreement**.
+
+Board faults are drawn after the gossip loop and extra askers are added last, so a config without SQ3 settings gives exactly the same trials as before.
 
 ## Configs
 
@@ -66,13 +82,15 @@ Each trial gets its own random stream from `(seed, point, trial)`, so any single
 
 ## Output
 
-One CSV row per trial × rule × K × owner's-side setting. Raw records only; all metrics are computed afterwards (D6):
+One CSV row per trial × asker × approach (× rule × K × owner's-side setting for the protocol). Raw records only; all metrics are computed afterwards (D6):
 
 | Column | Meaning |
 |---|---|
 | `experiment`, `point`, `trial`, `seed` | which run |
-| `rule`, `k`, `owner_said_is_owner` | which rule run |
+| `approach`, `asker` | which approach, which team's asking node (0, 1, …) |
+| `rule`, `k`, `owner_said_is_owner` | which rule run (protocol only; empty otherwise) |
 | `true_status`, `decision` | the two axes of the decision table |
+| `decision_time_h` | 0 for use/hold; hours until the owner is back for wait |
 | `n_used` | claims behind the decision |
 | `owner_fault`, `owner_claims` | what the owner's assistant did |
 | `owner_claim_arrived_h` | when the asker first held the owner's newest claim (empty if never) |
@@ -93,7 +111,7 @@ See D13 in [`docs/decisions.md`](../../../docs/decisions.md). In short:
 
 ## Limits (v0)
 
-- One work item per trial; the asker decides once.
+- One work item per trial; each asker decides once.
 - Fault rates are made up until SQ1 measures them.
 - Owner faults are drawn once per trial, so all the owner's claims share the same mistake.
 - Colleagues all read the same visible signals.

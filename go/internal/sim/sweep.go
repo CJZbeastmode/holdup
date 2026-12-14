@@ -10,6 +10,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"os"
+	"slices"
 	"sort"
 	"strconv"
 
@@ -22,6 +23,7 @@ type Config struct {
 	Seed   uint64 `json:"seed"`
 	Trials int    `json:"trials"` // per sweep point
 
+	Approaches       []string `json:"approaches"`          // default [protocol]
 	Rules            []string `json:"rules"`               // default R1–R5
 	K                []int    `json:"k"`                   // default [1]
 	OwnerSaidIsOwner []bool   `json:"owner_said_is_owner"` // default [false]
@@ -47,6 +49,11 @@ func LoadConfig(path string) (Config, error) {
 	if len(c.Rules) == 0 {
 		c.Rules = rules.Names
 	}
+	for _, a := range c.Approaches {
+		if !slices.Contains(Approaches, a) {
+			return Config{}, fmt.Errorf("%s: unknown approach %q (want one of %v)", path, a, Approaches)
+		}
+	}
 	if len(c.K) == 0 {
 		c.K = []int{1}
 	}
@@ -65,6 +72,15 @@ func LoadConfig(path string) (Config, error) {
 		return Config{}, fmt.Errorf("%s: %w", path, err)
 	}
 	return c, nil
+}
+
+// Plan is what every trial decides. Without approaches, only the protocol.
+func (c Config) Plan() Plan {
+	approaches := c.Approaches
+	if len(approaches) == 0 {
+		approaches = []string{Protocol}
+	}
+	return Plan{Approaches: approaches, Rules: c.RuleRuns()}
 }
 
 // RuleRuns lists every rule × K × owner's-side combination.
@@ -127,19 +143,20 @@ func (c Config) Points() ([]Setting, error) {
 
 // fixedColumns come first in the CSV; setting fields follow, sorted.
 var fixedColumns = []string{
-	"experiment", "point", "trial", "seed", "rule", "k", "owner_said_is_owner",
-	"true_status", "decision", "n_used", "owner_fault", "owner_claims", "owner_claim_arrived_h",
-	"owner_claim_converged_h",
+	"experiment", "point", "trial", "seed", "approach", "asker", "rule", "k", "owner_said_is_owner",
+	"true_status", "decision", "decision_time_h", "n_used", "owner_fault", "owner_claims",
+	"owner_claim_arrived_h", "owner_claim_converged_h",
 }
 
 // RunConfig runs every trial of every point and writes one CSV row per
-// (trial, rule run). Rows are raw records; all metrics are computed later (D6).
+// (trial, asker, approach, and for the protocol rule run). Rows are raw
+// records; all metrics are computed later (D6).
 func RunConfig(c Config, w io.Writer) (rows int, err error) {
 	points, err := c.Points()
 	if err != nil {
 		return 0, err
 	}
-	runs := c.RuleRuns()
+	plan := c.Plan()
 	cw := csv.NewWriter(w)
 
 	var settingCols []string
@@ -161,13 +178,17 @@ func RunConfig(c Config, w io.Writer) (rows int, err error) {
 			// Each trial has its own stream: reproducible and independent of
 			// how many points or trials come before it.
 			r := rand.New(rand.NewPCG(c.Seed, uint64(p)<<32|uint64(t)))
-			o := Run(s, runs, r)
+			o := Run(s, plan, r)
 			arrived, converged := hours(o.ArrivedHours), hours(o.ConvergedHours)
 			for _, d := range o.Decisions {
+				k, ownerSaid := "", "" // only the protocol has rule parameters
+				if d.Approach == Protocol {
+					k, ownerSaid = strconv.Itoa(max(d.Params.K, 1)), strconv.FormatBool(d.Params.OwnerSaidIsOwner)
+				}
 				row := []string{
 					c.Name, strconv.Itoa(p), strconv.Itoa(t), strconv.FormatUint(c.Seed, 10),
-					d.Rule, strconv.Itoa(max(d.Params.K, 1)), strconv.FormatBool(d.Params.OwnerSaidIsOwner),
-					string(o.TrueStatus), string(d.Decision), strconv.Itoa(d.NUsed),
+					d.Approach, strconv.Itoa(d.Asker), d.Rule, k, ownerSaid,
+					string(o.TrueStatus), string(d.Decision), hours(d.Hours), strconv.Itoa(d.NUsed),
 					string(o.OwnerFault), strconv.Itoa(o.OwnerClaims), arrived, converged,
 				}
 				if err := cw.Write(append(row, settingVals...)); err != nil {

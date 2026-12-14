@@ -34,8 +34,14 @@ type Setting struct {
 	ExtraNodes        int     `json:"extra_nodes"`        // bystanders that only relay
 
 	// Network and asking
-	AskAtHours float64 `json:"ask_at_hours"` // when the asking node decides
+	AskAtHours float64 `json:"ask_at_hours"` // when the asking nodes decide
 	PDrop      float64 `json:"p_drop"`       // chance a whole gossip sync is dropped
+	Askers     int     `json:"askers"`       // asking nodes, one per team (agreement needs >= 2)
+
+	// Other approaches (SQ3)
+	PBoardForget   float64 `json:"p_board_forget"`   // the owner never writes the board
+	PBoardDown     float64 `json:"p_board_down"`     // the board is down when asked
+	OwnerBackHours float64 `json:"owner_back_hours"` // when the owner is back (ends every wait)
 }
 
 // DefaultSetting is the base every experiment config starts from.
@@ -55,6 +61,10 @@ func DefaultSetting() Setting {
 		ExtraNodes:        2,
 		AskAtHours:        72,
 		PDrop:             0,
+		Askers:            1,
+		PBoardForget:      0.2,
+		PBoardDown:        0.02,
+		OwnerBackHours:    264,
 	}
 }
 
@@ -65,6 +75,7 @@ func (s Setting) Validate() error {
 		"p_ready": s.PReady, "p_owner_silent": s.POwnerSilent, "p_owner_unknown": s.POwnerUnknown,
 		"p_owner_wrong": s.POwnerWrong, "p_owner_stale": s.POwnerStale, "p_handoff": s.PHandoff,
 		"p_visible_ready": s.PVisibleReady, "p_drop": s.PDrop,
+		"p_board_forget": s.PBoardForget, "p_board_down": s.PBoardDown,
 	}
 	for name, p := range probs {
 		if p < 0 || p > 1 {
@@ -76,6 +87,12 @@ func (s Setting) Validate() error {
 	}
 	if s.CopyingColleagues < 0 || s.ToldTeammates < 0 || s.ExtraNodes < 0 {
 		errs = append(errs, errors.New("node counts must be >= 0"))
+	}
+	if s.Askers < 1 {
+		errs = append(errs, errors.New("askers must be >= 1"))
+	}
+	if s.OwnerBackHours <= s.AskAtHours {
+		errs = append(errs, errors.New("owner_back_hours must be after ask_at_hours"))
 	}
 	if s.ClaimTTLHours <= 0 {
 		errs = append(errs, errors.New("claim_ttl_hours must be > 0"))

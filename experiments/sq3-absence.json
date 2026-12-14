@@ -1,0 +1,11 @@
+{
+  "name": "sq3-absence",
+  "seed": 13,
+  "trials": 2000,
+  "approaches": ["visible_only", "board", "wait_owner", "owner_only", "protocol"],
+  "rules": ["R1", "R2", "R3", "R4", "R5"],
+  "k": [1],
+  "owner_said_is_owner": [false],
+  "base": {"askers": 2},
+  "sweep": {"ask_at_hours": [36, 72, 120, 168, 216, 252]}
+}

@@ -155,8 +155,8 @@ Writing:
 **Goal:** the main result.
 
 - [ ] Runner supports all five approaches (§1, SQ3): visible signals only · central board · wait for owner · ask only the owner's assistant · protocol (R1–R5)
-- [ ] Same scenarios and same faults for every approach
-- [ ] Sweeps in the simulator: number of stale / copied sources, board forgetting rate, owner absence
+- [x] Same scenarios and same faults for every approach (simulator: every trial decides with all five, D19; live runner: 3b)
+- [ ] Sweeps in the simulator: number of stale / copied sources, board forgetting rate, owner absence (configs `experiments/sq3-*.json` in place; results: 3c)
 - [ ] Spot-check runs with real LLMs on a subset
 - [ ] Metrics (§7): wrong go-ahead, wrong hold, wait rate, decision time, agreement, privacy leaks, breaking point
 - [ ] Main figure: safety vs availability per approach as faults grow
