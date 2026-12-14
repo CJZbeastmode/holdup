@@ -62,3 +62,42 @@ On `status_change`, an LLM owner's assistant that finds nothing about the item i
 Raw records only: the evaluator computes every rate and checks oversharing (D6, D15). The LLM answer cache is in `results/llm-cache/`, so a rerun of the same config costs nothing.
 
 The runner reads the scenario YAML to drive the run, but assistants get only their views (`assistants/views.py`), never the true status.
+
+## Live runner (`live.py`)
+
+Real Go nodes in Docker, assistants in Python (phase 2). `make demo` runs it with scripted assistants and checks the spec §4.10 outcome. CI runs it too, as the "Demo" job.
+
+```sh
+make demo                                                     # experiments/live-demo.json + expectations
+cd py && uv run python -m privstatus.runner.live ../experiments/live-demo.json --expect refund-flag-clear-01:R4=hold
+```
+
+Config `experiments/live-<name>.json`:
+
+| Field | Default | Meaning |
+|---|---|---|
+| `scenarios` | | scenario ids |
+| `rules`, `k` | R1–R5, 1 | rules for the protocol decisions |
+| `model` | `null` | OpenRouter model id for the assistants; `null` = scripted |
+| `triggers` | `status_change`, `going_offline` | owner's push readings |
+| `online_s` | 2 | how long the owner stays online after pushing |
+| `wait_s` | 15 | how long to wait for the owner's claim to reach the asker |
+| `gossip_every_ms` | 300 | node gossip interval |
+| `claim_ttl_hours` | 168 | claim lifetime |
+
+### One scenario
+
+1. Build the scenario. Write `results/<name>/compose-<id>.yaml`: one node per person (owner, asker, colleagues, told teammates; repo mounted read-only for discovery) plus the board. Start it.
+2. **Owner's assistant** reads its chat once per trigger and pushes to the owner's node. Unless the scenario has `board_not_updated`, the owner also writes the board.
+3. **Colleagues** push what the shared records show; **told teammates** push `owner_said`.
+4. The owner stays online for `online_s`, then **goes offline** (D9). The scenario's faults go on: `node_offline`, `board_down`, `message_drop`, `message_delay`.
+5. **Convergence:** time from the owner's newest push until the asker's node holds that claim (`convergence.jsonl`; `null` if it never arrived).
+6. **Decisions** (schema-valid records in `decisions.jsonl`):
+   - `protocol`: `POST /decide` on the asker's node, once per rule;
+   - `board`: `POST /decide` on the board;
+   - `owner_only`: `POST /ask` to the owner's node. It's offline, so this waits; that's the point of D9.
+7. Every node's log goes to `claims.jsonl`; then `docker compose down`.
+
+The owner's node gets `--assistant-url` pointing at a small hook server in the runner (`Hook`), so pull reaches the owner's assistant. Ports: nodes from 18080 up, the board last.
+
+**Limits:** real time, so claim expiry and multi-day absences aren't exercised (the simulator covers those). Approaches `visible_only` and `wait_owner` come in phase 3.
