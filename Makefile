@@ -37,13 +37,17 @@ up:
 down:
 	docker compose -f deploy/docker-compose.yaml down -v
 
-# Spec §4.10 on real nodes (scripted assistants): the owner's not_ready spreads,
-# the owner goes offline, the asker's node holds; R1 is fooled by copies in 05.
+# Spec §4.10 on real nodes (scripted assistants), all five approaches: the owner's
+# not_ready spreads, the owner goes offline, the asker's node holds. In 05 the
+# shared records look fine, so visible_only and R1 (fooled by copies) go ahead.
 demo:
 	cd py && uv run python -m privstatus.runner.live ../experiments/live-demo.json \
 		--expect refund-flag-clear-01:R4=hold \
+		--expect refund-flag-clear-01:wait_owner=wait \
 		--expect payouts-endpoint-copying-05:R4=hold \
-		--expect payouts-endpoint-copying-05:R1=use
+		--expect payouts-endpoint-copying-05:R1=use \
+		--expect payouts-endpoint-copying-05:visible_only=use \
+		--expect payouts-endpoint-copying-05:owner_only=wait
 # Runs every simulator config (experiments/sq2-*.json and sq3-*.json, or EXP=sq2-copies), then summarizes.
 EXP ?= $(basename $(notdir $(wildcard experiments/sq2-*.json experiments/sq3-*.json)))
 sim:

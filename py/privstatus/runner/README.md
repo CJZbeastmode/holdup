@@ -92,12 +92,14 @@ Config `experiments/live-<name>.json`:
 3. **Colleagues** push what the shared records show; **told teammates** push `owner_said`.
 4. The owner stays online for `online_s`, then **goes offline** (D9). The scenario's faults go on: `node_offline`, `board_down`, `message_drop`, `message_delay`.
 5. **Convergence:** time from the owner's newest push until the asker's node holds that claim (`convergence.jsonl`; `null` if it never arrived).
-6. **Decisions** (schema-valid records in `decisions.jsonl`):
-   - `protocol`: `POST /decide` on the asker's node, once per rule;
+6. **Decisions** with all five approaches (schema-valid records in `decisions.jsonl`):
+   - `visible_only`: the asking assistant with no claims, only the shared records;
    - `board`: `POST /decide` on the board;
-   - `owner_only`: `POST /ask` to the owner's node. It's offline, so this waits; that's the point of D9.
+   - `wait_owner`: always `wait`. Decision time is the rest of the absence (`owner_absent_days`), computed by the evaluator;
+   - `owner_only`: `POST /ask` to the owner's node. It's offline, so this waits; that's the point of D9;
+   - `protocol`: `POST /decide` on the asker's node, once per rule.
 7. Every node's log goes to `claims.jsonl`; then `docker compose down`.
 
 The owner's node gets `--assistant-url` pointing at a small hook server in the runner (`Hook`), so pull reaches the owner's assistant. Ports: nodes from 18080 up, the board last.
 
-**Limits:** real time, so claim expiry and multi-day absences aren't exercised (the simulator covers those). Approaches `visible_only` and `wait_owner` come in phase 3.
+**Limits:** real time, so claim expiry and multi-day absences aren't exercised (the simulator covers those). One asking team per scenario, so agreement comes from the simulator.
