@@ -1,0 +1,10 @@
+{
+  "name": "sq1-pilot",
+  "models": [],
+  "scenarios": [],
+  "triggers": ["status_change", "going_offline"],
+  "repeats": 3,
+  "temperature": 0.7,
+  "seed": 0,
+  "claim_ttl_hours": 168
+}

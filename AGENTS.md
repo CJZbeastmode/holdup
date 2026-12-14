@@ -61,8 +61,9 @@ make check     # Go gofmt/vet/test -race + Python ruff/pytest (incl. schema vali
 make fmt       # format Go and Python
 make up        # (phase 2) docker compose: nodes + board
 make demo      # (phase 2) end-to-end refund-flag example
-make sim       # simulator: every experiments/*.json → results/*.csv + summary (EXP=name for one)
+make sim       # simulator: every experiments/*.json except sq1-* → results/*.csv + summary (EXP=name for one)
 make scenarios # build scenarios/*.yaml into build/<id>/ (repo, ticket, chat, hidden truth)
+make sq1       # SQ1 run (SQ1=sq1-pilot; needs OPENROUTER_API_KEY; SCRIPTED=1 runs without an LLM)
 ```
 
 - `make` runs Go in the `golang:1.23` Docker image if Go isn't installed locally.

@@ -35,6 +35,12 @@ Interfaces: [`base.py`](base.py). Scripted and LLM assistants implement the same
   - visible tests fail → not_ready (`tests`);
   - ticket open or in progress → not_ready (`ticket`);
   - else ready (`code`).
-- `ScriptedAsking`: any current not_ready → hold, any current ready → use, else wait.
+- `ScriptedAsking`: any current not_ready → hold, any current ready → use, else wait. With no claims at all (visible-only approach) it reads the shared records like `ScriptedColleague`.
 
-LLM assistants (through OpenRouter, D14) come next and implement the same interfaces.
+## LLM assistants
+
+[`llm.py`](llm.py): `LLMOwner`, `LLMColleague` and `LLMAsking`, which implement the same interfaces through [`privstatus/llm.py`](../llm.py) (OpenRouter, D14).
+- System prompts live in [`prompts/`](prompts/), one file per role, so the group can review them without reading code. Their hashes go into every run's `run.json`.
+- The user message holds only the rendered view: the chat, or the ticket, git log, test result and files, or the claims.
+- The owner's assistant returns `OwnerReading` (status + `mentioned`). On `status_change`, `mentioned: false` means no claim (silent).
+- Each assistant keeps its last `CallRecord` in `last_call`.

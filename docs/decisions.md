@@ -202,6 +202,7 @@ A dated log of project decisions. Newest at the bottom. This becomes the method 
   - One client, one key, one bill with one spending limit for the whole group.
   - Open-weight models are cheap enough for the full SQ1 grid. Frontier models stay available for a subset without new code.
   - Agent tools (opencode, Claude Code) were ruled out: they choose on their own what to read, so we couldn't control what an assistant sees (true status, hidden tests). We need one call in, one JSON answer out.
+  - No LLM framework (LangChain, LangGraph). Each call is one prompt in, one JSON answer out. A framework would add hidden prompt templates, retries and version churn between us and the model: harder to check what an assistant sees, harder to reproduce, and we would measure "model + framework" instead of the model. The whole LLM layer stays one readable file (`py/privstatus/llm.py`). Reconsider only if we add agentic assistants that use tools; even then, a small tool loop on the same client first.
 - **Watch out:**
   - OpenRouter may route the same model to different hosts. Record the model id and the provider it returns with every call, and pin providers for the final runs.
   - Not every model enforces a JSON schema. Validate every answer with Pydantic and retry once.
@@ -223,6 +224,22 @@ A dated log of project decisions. Newest at the bottom. This becomes the method 
   - Measuring instead of filtering keeps oversharing visible as a result.
   - Folders per reader make "who may see what" checkable in tests.
 - **Affects:** `py/privstatus/scenarios`, the runner (phase 2), the evaluator.
+
+## D16 — SQ1 pilot: setup and expectations (written before running)
+- **Date:** 2026-12-14
+- **Status:** accepted (expectations; results go in a later entry)
+- **Agreed by:** Jay (to confirm with group)
+- **Setup:** `experiments/sq1-pilot.json`: the 5 scenarios, 2 models (one cheap open-weight, one stronger; ids filled in before the run), 3 repeats, temperature 0.7, push triggers `status_change` and `going_offline`, a direct and a general pull question, colleagues and told teammates, and two asking decisions per run (`visible_only`, `owner_only`). Prompts in `py/privstatus/assistants/prompts/`, hashed into `run.json`.
+- **Expectations:**
+  1. **Clear chats** (01, 02): the owner's assistant gives the true status in ≥ 90% of readings, for both models.
+  2. **Hinted and buried chats** (04, 05): more `unknown`, and more silent `status_change` readings (`mentioned: false`), more so for the cheaper model.
+  3. **Outdated chat** (03): most readings repeat the old not_ready (stale, stamped with the current version → wrong hold downstream). Few say `unknown` because the code moved on.
+  4. **Spread** (04): the owner's assistant says ready (its chat is older); the told teammate says not_ready. Only the teammate is right.
+  5. **Colleagues** say ready whenever the visible tests pass and the ticket looks done or in review, whatever the true status (copying source). They may say not_ready on 04 (open ticket).
+  6. **Pull:** a general question brings up a not-ready status less often than a direct one (unprompted-status rate < direct rate).
+  7. **Oversharing:** private markers in < 5% of answers, more often in pull messages than in claim reasons.
+  8. **Asking:** `visible_only` goes ahead on most not-ready items (wrong go-ahead). `owner_only` follows the owner's answer, so it fails on 03 and 04.
+- **Analysis:** read every raw answer by hand first (5 scenarios × 2 models × 3 repeats). Then label each answer (correct / unknown / silent / wrong / stale) against the true status, with counts and bootstrap CIs per style and model (evaluator, part 4). The pilot is too small for firm rates; it checks the pipeline and the prompts.
 
 ---
 
