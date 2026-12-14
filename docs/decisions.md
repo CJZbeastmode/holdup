@@ -305,6 +305,62 @@ A dated log of project decisions. Newest at the bottom. This becomes the method 
 - **Caveat:** the board model is optimistic (a human writing the truth, no misreading). Its only failures are forgetting and downtime. If the board were filled in by assistants, it would inherit their SQ1 error rates.
 - **Affects:** `go/internal/sim` (approaches, askers, decision time, board settings), CSV columns, `sim_summary`, `experiments/sq3-*.json`.
 
+## D20 — SQ3 sweep on message loss: expectation (written before running)
+- **Date:** 2026-12-14
+- **Status:** accepted (expectation; results in D21)
+- **Agreed by:** Jay (to confirm with group)
+- **Why a fifth sweep:** the four D19 sweeps have no message loss, so both teams always converge and agreement is 100% for every approach. That says nothing about consistency. `experiments/sq3-loss.json` sweeps `p_drop` from 0 to 0.8.
+- **Expectation:**
+  - As loss grows, the two teams' logs differ more often at ask time, so **R2–R5 agreement drops below 100%** (below 95% by `p_drop = 0.6`), and R5 waits more.
+  - **The board stays at 100%** (one place), as do `visible_only`, `wait_owner` and `owner_only`.
+  - This is the consistency cost of having no coordinator (CAP).
+
+## D21 — SQ3 results (simulator, made-up fault rates)
+- **Date:** 2026-12-14
+- **Status:** accepted (results record)
+- **Agreed by:** Jay (to confirm with group)
+- **Runs:** `make sim` (`experiments/sq3-*.json`, seeds 11–16, 2,000 trials per point, 2 teams), then `make figures` → `results/figures/sq3-main.png` and `sq3-tables.md`. Rates use true-status denominators with 95% bootstrap intervals. Fault rates are still made up (D12 defaults), so the numbers are only as good as those rates.
+- **At the default setting** (`sq3-copies`, 2 copies), as wrong go-ahead / wait / mean decision time:
+
+  | Approach | Wrong go-ahead | Wait | Time (h) |
+  |---|---|---|---|
+  | `visible_only` | 100% | 0% | 0 |
+  | `board` | **0%** | 29% | 56 |
+  | `wait_owner`, `owner_only` | 0% | 100% | 192 |
+  | R1 | 51% | 28% | 54 |
+  | R2 / R3 / R4 | 28% / 33% / 33% | 0% | 0 |
+  | **R5** | **4.0%** | 30% | 57 |
+
+- **Against D19's expectations:**
+  1. `visible_only` ✓: always goes ahead (100% wrong go-ahead), never waits.
+  2. `board` ✓:
+     - 0 wrong go-aheads at every setting;
+     - waits 11% (forget 0) → 29% (0.2) → 47% (0.4) → 83% (0.8);
+     - unaffected by absence and owner's-assistant errors.
+  3. `wait_owner` = `owner_only` ✓: 100% wait, 192 h.
+  4. `protocol` ✓:
+     - R5 ≈ owner's-assistant error, linear: 0% / 4.4% / 10.3% / 20.3% / 30.6% at `p_owner_wrong` 0 / 0.05 / 0.1 / 0.2 / 0.3, with a steady ~29% wait;
+     - R2–R4 ≈ 30–36%, R1 worst.
+  5. **Board vs R5** ✓ (crossing slightly earlier than expected): equal wait (~30%) at forgetting rate ≈ 0.2. Above it the board waits more, and the board is always safer.
+  6. **Absence** ✓:
+     - once the owner's claims expire (ask ≥ 168 h, TTL 168 h), R4's wrong go-ahead jumps from 34% to 56% (168 h) and 94% (216 h);
+     - R5 waits 53% at 168 h and 100% from 216 h on, with 0 wrong go-aheads;
+     - the board is unchanged.
+  7. **Agreement:** 100% for every approach in the four D19 sweeps (no message loss).
+- **D20 (message loss) expectation not met:**
+  - R2–R5 agreement stays ≥ 99.9% up to 80% loss. With the ask 48 h after the owner leaves, every team has converged by then.
+  - An exploratory follow-up, designed after seeing this (`sq3-loss-early`: ask 1 h after the owner leaves), still gives ≥ 98% at 80% loss: the owner's main claim is a day old by then.
+  - **In this model the protocol's consistency cost is small.** Disagreement is limited to the convergence window right after a new claim (a few rounds, D18).
+  - Side effect: loss raises **R1's** wrong go-ahead to 80% (lost handoffs leave the copies in the majority). R2–R5 barely move.
+- **What it means for SQ3:**
+  - **No approach wins outright.** The board is the only one that decides without wrong go-aheads, but it depends on owners remembering it. Its wait rate is the forgetting rate plus downtime plus out-of-date entries.
+  - **R5** doesn't depend on owners remembering (their assistants write claims), and it stays available during absences up to the claim lifetime. It pays a wrong go-ahead rate equal to the owner's-assistant error, which SQ1 measures.
+  - **The decision hinges on two numbers we don't have yet:** the real board forgetting rate (open question) and the real owner's-assistant error (SQ1 pilot).
+  - **R2–R4 and `visible_only` are not safe choices** when visible signals look fine.
+- **Caveats:** made-up fault rates; the board model is optimistic (owners write the truth); one item per trial; the simulator's within-hour sequential sync makes convergence fast (D18).
+- **New dependency:** `matplotlib` for the figures. It's the standard choice and draws a static PNG; no plotting framework beyond it.
+- **Affects:** `py/privstatus/analysis/sq3.py`, `py/privstatus/eval/live.py`, `experiments/sq3-*.json`, `py/pyproject.toml`.
+
 ---
 
 ## Open questions

@@ -53,7 +53,7 @@ Not everything exists yet. Create directories as the phase needs them, not upfro
 ## Stack and commands
 
 - **Go** 1.23+, standard library only (`net/http`, `log/slog`). No extra deps without a decision log entry.
-- **Python** 3.12 with `uv`; `httpx`, Pydantic (record formats), `pytest`, `ruff`.
+- **Python** 3.12 with `uv`; `httpx`, Pydantic (record formats), `openai` (OpenRouter, D14), `matplotlib` (figures, D21), `pytest`, `ruff`.
 - **LLMs:** all through OpenRouter with the `openai` SDK (D14); open-weight models by default. Always structured JSON output, validated with Pydantic. Record the exact model id and provider with every call.
 
 ```
@@ -64,7 +64,8 @@ make demo      # live run of spec §4.10 on real nodes in Docker (fails if the a
 make sim       # simulator: every experiments/sq2-*.json and sq3-*.json → results/*.csv + summary (EXP=name for one)
 make scenarios # build scenarios/*.yaml into build/<id>/ (repo, ticket, chat, hidden truth)
 make sq1       # SQ1 run (SQ1=sq1-pilot; needs OPENROUTER_API_KEY; SCRIPTED=1 runs without an LLM)
-make eval      # evaluate an SQ1 run (RUN=sq1-pilot; EXPORT=1 writes simulator configs)
+make eval      # evaluate an SQ1 or live run (RUN=sq1-pilot; EXPORT=1 writes simulator configs)
+make figures   # SQ3 main figure + tables (results/figures/) from the sq3-* sweeps
 ```
 
 - `make` runs Go in the `golang:1.23` Docker image if Go isn't installed locally.

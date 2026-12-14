@@ -1,5 +1,5 @@
 # Run `make check` before every PR. Go checks run in Docker if Go isn't installed.
-.PHONY: help check go-check py-check fmt up down demo sim scenarios sq1 eval
+.PHONY: help check go-check py-check fmt up down demo sim scenarios sq1 eval figures
 
 GO_IMAGE ?= golang:1.23
 ifeq ($(shell command -v go 2>/dev/null),)
@@ -16,7 +16,8 @@ help:
 	@echo "make sim     run simulator sweeps in experiments/ and summarize (EXP=name for one)"
 	@echo "make scenarios  build scenarios/*.yaml into build/ (IDS=\"a b\" for some)"
 	@echo "make sq1     SQ1 run: SQ1=sq1-pilot (needs OPENROUTER_API_KEY); SCRIPTED=1 for no LLM"
-	@echo "make eval    evaluate an SQ1 run: RUN=sq1-pilot; EXPORT=1 writes simulator configs"
+	@echo "make eval    evaluate an SQ1 or live run: RUN=sq1-pilot; EXPORT=1 writes simulator configs"
+	@echo "make figures SQ3 main figure + tables from results/sq3-*.csv (run make sim first); SQ1=sq1-pilot for privacy"
 
 check: go-check py-check
 
@@ -67,3 +68,7 @@ sq1:
 RUN ?= sq1-pilot
 eval:
 	cd py && uv run python -m privstatus.eval ../results/$(RUN) $(if $(EXPORT),--export-sim ../experiments)
+
+# SQ3 figure and tables from results/sq3-*.csv; SQ1=<run> adds the privacy column.
+figures:
+	cd py && uv run python -m privstatus.analysis.sq3 ../results $(if $(SQ1),--sq1 ../results/$(SQ1))
