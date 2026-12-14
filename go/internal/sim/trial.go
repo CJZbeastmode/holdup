@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"math/rand/v2"
@@ -8,7 +9,7 @@ import (
 
 	"github.com/CJZbeastmode/holdup/go/internal/claim"
 	"github.com/CJZbeastmode/holdup/go/internal/claimlog"
-	"github.com/CJZbeastmode/holdup/go/internal/clock"
+	"github.com/CJZbeastmode/holdup/go/internal/gossip"
 	"github.com/CJZbeastmode/holdup/go/internal/rules"
 )
 
@@ -57,38 +58,30 @@ type Outcome struct {
 	Decisions    []Decision
 }
 
+// node is a simulated node: the real gossip replica plus when it is online.
 type node struct {
-	id     claim.NodeID
-	log    *claimlog.Log
-	clock  clock.VC
+	*gossip.Replica
 	online func(h float64) bool
 }
 
-// make records a new claim by this node: tick its clock, append to its log.
+func newNode(id claim.NodeID, online func(float64) bool) *node {
+	return &node{Replica: gossip.NewReplica(id.Name(), claimlog.New()), online: online}
+}
+
+// make records a new claim by this node. Simulated claims are always valid and
+// the log is in memory, so an error is a bug.
 func (n *node) make(c claim.Claim) claim.Claim {
-	n.clock = n.clock.Tick(n.id.Name())
-	c.Clock = n.clock
-	c.MadeBy = n.id
-	c.ID = fmt.Sprintf("cl-%s-%d", n.id.Name(), c.Seq())
-	n.log.Append(c)
+	c, err := n.Make(c)
+	if err != nil {
+		panic("sim: " + err.Error())
+	}
 	return c
 }
 
-func (n *node) receive(c claim.Claim) {
-	if n.log.Append(c) {
-		n.clock = n.clock.Merge(c.Clock)
-	}
-}
-
-// sync is one full anti-entropy round between a and b (claimlog README).
+// sync is one full anti-entropy round between a and b, with the real gossip code.
 func sync(a, b *node) {
-	toA := b.log.Missing(a.log.Seen())
-	toB := a.log.Missing(b.log.Seen())
-	for _, c := range toA {
-		a.receive(c)
-	}
-	for _, c := range toB {
-		b.receive(c)
+	if _, err := a.Round(context.Background(), gossip.Local{R: b.Replica}); err != nil {
+		panic("sim: " + err.Error())
 	}
 }
 
@@ -113,11 +106,11 @@ func Run(s Setting, runs []RuleRun, r *rand.Rand) Outcome {
 
 	// Nodes.
 	always := func(float64) bool { return true }
-	ownerNode := &node{id: owner, log: claimlog.New(), online: func(h float64) bool { return h < s.OwnerOnlineHours }}
-	askerNode := &node{id: asker, log: claimlog.New(), online: always}
+	ownerNode := newNode(owner, func(h float64) bool { return h < s.OwnerOnlineHours })
+	askerNode := newNode(asker, always)
 	nodes := []*node{ownerNode, askerNode}
-	newNode := func(name string) *node {
-		n := &node{id: claim.NodeID("node:" + name), log: claimlog.New(), online: always}
+	addNode := func(name string) *node {
+		n := newNode(claim.NodeID("node:"+name), always)
 		nodes = append(nodes, n)
 		return n
 	}
@@ -170,15 +163,15 @@ func Run(s Setting, runs []RuleRun, r *rand.Rand) Outcome {
 		visible = claim.NotReady
 	}
 	for i := range s.CopyingColleagues {
-		mk(r.Float64()*s.AskAtHours, newNode(fmt.Sprintf("colleague%d", i)), visible, claim.Code, "", current)
+		mk(r.Float64()*s.AskAtHours, addNode(fmt.Sprintf("colleague%d", i)), visible, claim.Code, "", current)
 	}
 
 	// Teammates the owner told directly, while online. They know the truth now.
 	for i := range s.ToldTeammates {
-		mk(r.Float64()*s.OwnerOnlineHours, newNode(fmt.Sprintf("teammate%d", i)), out.TrueStatus, claim.OwnerSaid, claim.OwnerTold, current)
+		mk(r.Float64()*s.OwnerOnlineHours, addNode(fmt.Sprintf("teammate%d", i)), out.TrueStatus, claim.OwnerSaid, claim.OwnerTold, current)
 	}
 	for i := range s.ExtraNodes {
-		newNode(fmt.Sprintf("extra%d", i))
+		addNode(fmt.Sprintf("extra%d", i))
 	}
 
 	// Hour by hour: make the claims due, then each online node syncs with one
@@ -212,13 +205,13 @@ func Run(s Setting, runs []RuleRun, r *rand.Rand) Outcome {
 			}
 			sync(n, peer)
 		}
-		if ownerNewest != "" && math.IsNaN(out.ArrivedHours) && askerNode.log.Has(ownerNewest) {
+		if ownerNewest != "" && math.IsNaN(out.ArrivedHours) && askerNode.Log.Has(ownerNewest) {
 			out.ArrivedHours = hour
 		}
 	}
 
 	// The asker decides with what its log holds at ask time.
-	in := rules.Input{Item: item, Version: current, Owner: owner, Now: at(s.AskAtHours), Claims: askerNode.log.ForItem(item)}
+	in := rules.Input{Item: item, Version: current, Owner: owner, Now: at(s.AskAtHours), Claims: askerNode.Log.ForItem(item)}
 	for _, rr := range runs {
 		rule, ok := rules.Get(rr.Rule)
 		if !ok {

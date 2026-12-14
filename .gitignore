@@ -30,3 +30,6 @@ go/bin/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Others
+TODO

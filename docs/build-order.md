@@ -73,7 +73,7 @@ Core packages:
 
 Simulator (`cmd/sim`):
 - [x] Fake clock (hourly steps) and fake network (whole-sync drops; owner offline per D9). Message delay and partitions between online nodes: not yet
-- [x] In-process gossip between N simulated nodes, using `claimlog.Seen`/`Missing` (real `internal/gossip` comes in phase 2)
+- [x] In-process gossip between N simulated nodes, with the real `internal/gossip` code
 - [x] Source models that fail at configurable rates: owner silent / unknown / wrong / stale; colleagues copying visible signals
 - [x] Sweep config in `experiments/` → CSV in `results/`; fixed seeds, one random stream per trial
 - [x] `make sim` (runs all experiments, then `py/privstatus/analysis/sim_summary.py`)
@@ -126,10 +126,10 @@ Scenarios:
 **Goal:** the protocol runs as real networked nodes.
 
 Node (`go/cmd/node`):
-- [ ] Claim log persisted to one append-only file; reload on start
+- [x] Claim log persisted to one append-only file; reload on start (`claimlog.Open`)
 - [ ] HTTP API from §8.4: `/owners`, `/ask`, `/claims` (GET, POST), `/sync`, `/decide`, `/admin/faults`
 - [ ] `internal/discovery`: owner from repo (flag author, ownership files, recent commits) + "I own" announcements
-- [ ] `internal/gossip`: periodic anti-entropy with a random peer (exchange clocks, send missing claims); simulator switches to this package
+- [x] `internal/gossip`: anti-entropy round with a peer (exchange clocks, send missing claims); simulator switched to this package (byte-identical results). Periodic loop over HTTP: 2b
 - [ ] Out-of-date marking when new commits touch an item
 - [ ] Push and pull modes
 - [ ] `--board` mode: central status board baseline, with "owner forgot" and "board down" faults
