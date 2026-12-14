@@ -51,3 +51,16 @@ jobs:
       - run: uv run ruff format --check .
       - name: pytest (includes schema validation of docs/schemas and scenarios/)
         run: uv run pytest -q
+
+  demo:
+    name: Demo (real nodes in Docker)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: py/uv.lock
+      - run: cd py && uv sync --locked
+      - name: make demo (spec §4.10 with scripted assistants)
+        run: make demo

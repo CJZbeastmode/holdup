@@ -136,10 +136,10 @@ Node (`go/cmd/node`):
 - [x] `internal/faults`: delay / drop / offline switches
 
 Runner (`py/privstatus/runner`):
-- [ ] CLI: build scenario → start nodes (Docker Compose) → run assistants → record claims + decisions to `results/` (with scenario, model versions, git commit)
-- [ ] `deploy/docker-compose.yaml`, `make up`
-- [ ] `make demo`: the §4.10 run (Alice pushes `not_ready`, goes offline, claim spreads, Bob's node decides **hold** under R4)
-- [ ] CI: one short end-to-end run with scripted assistants
+- [x] CLI: build scenario → start nodes (Docker Compose) → run assistants → record claims + decisions to `results/` (with scenario, model versions, git commit) (`runner/live.py`)
+- [x] `deploy/docker-compose.yaml`, `make up` (and `make down`; runs generate their own compose file per scenario)
+- [x] `make demo`: the §4.10 run (Alice pushes `not_ready`, goes offline, claim spreads, Bob's node decides **hold** under R4); also scenario 05, where R1 is fooled by copies
+- [x] CI: one short end-to-end run with scripted assistants ("Demo" job: `make demo`)
 
 Writing:
 - [ ] Safety argument (R2+ never `use` after owner's newest `not_ready` arrives)

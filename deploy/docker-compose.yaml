@@ -1,0 +1,30 @@
+# A small fixed network to try the node API by hand: make up / make down.
+# Runs (make demo, the live runner) generate their own compose file per scenario.
+#
+#   curl -X POST localhost:8081/claims -d '{"item":"flag:new_refund_flow","version":"c77e01d",
+#     "status":"not_ready","reason_type":"in_progress","based_on":"owner_chat","trigger":"status_change"}'
+#   curl -X POST localhost:8081/admin/faults -d '{"offline":true}'
+#   curl 'localhost:8082/claims?item=flag:new_refund_flow'
+#   curl -X POST localhost:8082/decide -d '{"item":"flag:new_refund_flow","version":"c77e01d","rule":"R4"}'
+x-node: &node
+  image: holdup-node:dev
+  build: {context: ../go, dockerfile: ../deploy/node.Dockerfile}
+  tmpfs: [/data]
+
+services:
+  alice:
+    <<: *node
+    command: [--name, alice, --peers, "http://bob:8080,http://carol:8080", --gossip-every, 1s]
+    ports: ["8081:8080"]
+  bob:
+    <<: *node
+    command: [--name, bob, --peers, "http://alice:8080,http://carol:8080", --gossip-every, 1s]
+    ports: ["8082:8080"]
+  carol:
+    <<: *node
+    command: [--name, carol, --peers, "http://alice:8080,http://bob:8080", --gossip-every, 1s]
+    ports: ["8083:8080"]
+  board:
+    <<: *node
+    command: [--name, board, --board]
+    ports: ["8084:8080"]

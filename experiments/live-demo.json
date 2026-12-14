@@ -1,0 +1,13 @@
+{
+  "name": "live-demo",
+  "scenarios": ["refund-flag-clear-01", "payouts-endpoint-copying-05"],
+  "rules": ["R1", "R2", "R3", "R4", "R5"],
+  "k": 1,
+  "model": null,
+  "triggers": ["status_change", "going_offline"],
+  "online_s": 2,
+  "wait_s": 15,
+  "gossip_every_ms": 300,
+  "claim_ttl_hours": 168,
+  "seed": 0
+}

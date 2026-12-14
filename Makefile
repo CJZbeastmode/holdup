@@ -1,5 +1,5 @@
 # Run `make check` before every PR. Go checks run in Docker if Go isn't installed.
-.PHONY: help check go-check py-check fmt up demo sim scenarios sq1 eval
+.PHONY: help check go-check py-check fmt up down demo sim scenarios sq1 eval
 
 GO_IMAGE ?= golang:1.23
 ifeq ($(shell command -v go 2>/dev/null),)
@@ -11,8 +11,8 @@ endif
 help:
 	@echo "make check   lint + tests for Go and Python (run before every PR)"
 	@echo "make fmt     format Go and Python code"
-	@echo "make up      start nodes + board (phase 2)"
-	@echo "make demo    run the end-to-end example (phase 2)"
+	@echo "make up      start 3 nodes + the board in Docker (ports 8081-8084); make down stops them"
+	@echo "make demo    live run of spec §4.10 on real nodes; fails if Bob's node doesn't hold"
 	@echo "make sim     run simulator sweeps in experiments/ and summarize (EXP=name for one)"
 	@echo "make scenarios  build scenarios/*.yaml into build/ (IDS=\"a b\" for some)"
 	@echo "make sq1     SQ1 run: SQ1=sq1-pilot (needs OPENROUTER_API_KEY); SCRIPTED=1 for no LLM"
@@ -32,10 +32,20 @@ fmt:
 	$(GO_RUN) gofmt -w .
 	cd py && uv run ruff format . && uv run ruff check --fix .
 
-up demo:
-	@echo "make $@: not implemented yet (phase 2, see docs/build-order.md)"; exit 1
-# Runs every simulator config in experiments/ (not sq1-*; or EXP=sq2-copies), then summarizes.
-EXP ?= $(filter-out sq1-%,$(basename $(notdir $(wildcard experiments/*.json))))
+up:
+	docker compose -f deploy/docker-compose.yaml up -d --build
+down:
+	docker compose -f deploy/docker-compose.yaml down -v
+
+# Spec §4.10 on real nodes (scripted assistants): the owner's not_ready spreads,
+# the owner goes offline, the asker's node holds; R1 is fooled by copies in 05.
+demo:
+	cd py && uv run python -m privstatus.runner.live ../experiments/live-demo.json \
+		--expect refund-flag-clear-01:R4=hold \
+		--expect payouts-endpoint-copying-05:R4=hold \
+		--expect payouts-endpoint-copying-05:R1=use
+# Runs every simulator config (experiments/sq2-*.json, or EXP=sq2-copies), then summarizes.
+EXP ?= $(basename $(notdir $(wildcard experiments/sq2-*.json)))
 sim:
 	@for e in $(EXP); do $(GO_RUN) go run ./cmd/sim -config ../experiments/$$e.json -out ../results || exit 1; done
 	cd py && uv run python -m privstatus.analysis.sim_summary $(addprefix ../results/,$(addsuffix .csv,$(EXP)))
