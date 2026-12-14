@@ -6,25 +6,86 @@ When a developer tells only their own assistant that work is unfinished ("don't 
 
 TUM Master Practical Course: Decentralized Information Systems, group project.
 
-## Docs
+## How it works
 
-- [`docs/build-order.md`](docs/build-order.md): phases and task checklists
-- [`docs/glossary.md`](docs/glossary.md): the words we use, and their code names
-- [`docs/decisions.md`](docs/decisions.md): dated decisions log and open questions
-- [`docs/schemas/`](docs/schemas/): claim, decision and scenario formats (JSON Schema), with examples
-- [`docs/api/openapi.yaml`](docs/api/openapi.yaml): node HTTP API (draft)
-- [`docs/arguments.md`](docs/arguments.md): safety and convergence arguments
-- [`spec.html`](spec.html): early project draft (background; `docs/` wins where they differ)
-- [`AGENTS.md`](AGENTS.md): rules for AI coding tools (and a good repo overview for humans)
+```
+ owner's assistant ──claim──▶ owner's node ◀──gossip──▶ other nodes ◀── colleagues' assistants
+  (reads the chat)            (claim log)    (anti-entropy)  (claim logs)     (read code, tests, ticket)
+                                                                 │
+                                         asking assistant ──▶ rule R1–R5 ──▶ use / hold / wait
+```
 
-## Setup
+- **Claims.** An assistant turns what it knows into a short claim: `ready`, `not_ready` or `unknown`, plus a reason type and the evidence behind it. Claims never carry chat text. The node fills in the rest: id, version, vector clock, expiry.
+- **Nodes.** Every person's assistant runs a node with an append-only claim log. Nodes sync with random peers (anti-entropy), so a claim keeps spreading after its owner goes offline.
+- **Rules.** The asking node combines what its log holds:
+  - R1: simple majority;
+  - R2: any not_ready blocks;
+  - R3: newest claim per source;
+  - R4: copies of the same evidence count once;
+  - R5: R4, and a ready from the owner's side is required.
+- **Baselines.** Visible signals only, a central status board, waiting for the owner, and asking only the owner's assistant. All run on the same scenarios and faults.
 
-Needs [uv](https://docs.astral.sh/uv/) and either Go 1.23+ or Docker (`make` runs Go checks in the `golang` image if Go isn't installed).
+Exact definitions: [`docs/glossary.md`](docs/glossary.md) and [`docs/decisions.md`](docs/decisions.md) (D10, D11, D17).
+
+## Research questions
+
+- **SQ1. How do the sources fail?** How often each source (code, tests, ticket, a colleague's assistant, the owner's assistant) is stale, silent, wrong or a copy, and whether the owner's assistant shares only the status, not the chat.
+- **SQ2. Which protocol spreads and combines claims without a coordinator?** Safety (once the owner's newest `not_ready` has arrived, never `use`), convergence, and how many faulty or copied claims each rule tolerates.
+- **SQ3. Central board or decentralized protocol?** Safety, availability, consistency and privacy as faults grow.
+
+## Status
+
+| Part | State |
+|---|---|
+| Decision rules R1–R5, with the safety property tested on random claim sets | ✅ |
+| Simulator: all five approaches, teams, convergence time, fault sweeps | ✅ |
+| Scenario builder, scripted and LLM assistants (OpenRouter), SQ1 runner, evaluator | ✅ code. **Pilot with real models: not run yet** |
+| Real nodes in Docker: HTTP API, gossip, discovery, board mode, fault switches | ✅ `make demo` runs in CI on every PR |
+| Safety and convergence arguments | ✅ [`docs/arguments.md`](docs/arguments.md) |
+| SQ3 main figure and tables | ✅ code (D21). Final numbers need the SQ1 rates |
+| Scenarios | 5 of the planned 20–30 |
+| Paper, final demo | not started |
+
+**First results** use **made-up fault rates** until the SQ1 pilot measures them:
+- **Copies break only the simple majority (R1).** With a correct owner, R2–R5 never go ahead wrongly, even with 6 copies (D13).
+- **Without a current claim from the owner, R2–R4 go ahead wrongly in about 30% of not-ready cases.** R5 is only as wrong as the owner's assistant (about 4%), and waits about 30% of the time (D13, D21).
+- **The board makes no wrong go-aheads, but its wait rate grows with how often owners forget to update it:** 11% → 83%. It waits more than R5 once owners forget more than about 20% of the time (D21).
+- **Claims reach every online node in a few gossip rounds.** The main risk is a handoff claim that is lost in the owner's last online round (D18).
+
+## Quick start
+
+Needs [uv](https://docs.astral.sh/uv/) and Docker. Go 1.23+ is optional: without it, `make` runs Go in the `golang:1.23` image.
 
 ```sh
-cp .env.example .env     # add API keys later; never commit .env
+cp .env.example .env     # OpenRouter key for LLM runs; never commit .env
 make check               # Go fmt/vet/test + Python lint/tests + schema validation
+make demo                # spec §4.10 on real nodes in Docker: the owner goes offline, the asker holds
 ```
+
+To try the node API by hand:
+
+```sh
+make up                  # alice, bob, carol on :8081–8083, the board on :8084
+curl -X POST localhost:8081/claims -d '{"item":"flag:new_refund_flow","version":"c77e01d",
+  "status":"not_ready","reason_type":"in_progress","based_on":"owner_chat","trigger":"status_change"}'
+curl -X POST localhost:8081/admin/faults -d '{"offline":true}'          # alice goes offline
+curl -X POST localhost:8082/decide -d '{"item":"flag:new_refund_flow","version":"c77e01d","rule":"R4"}'
+make down
+```
+
+## Commands
+
+| Command | Does |
+|---|---|
+| `make check` | all tests and linters; run before every PR |
+| `make fmt` | format Go and Python |
+| `make demo` | live run on real nodes, all five approaches, with expected decisions |
+| `make up` / `make down` | a small node network to try by hand |
+| `make sim [EXP=name]` | simulator sweeps (`experiments/sq2-*`, `sq3-*`) → `results/*.csv` + summary |
+| `make figures` | SQ3 main figure and tables → `results/figures/` |
+| `make scenarios` | build `scenarios/*.yaml` into repos, tickets and chats → `build/` |
+| `make sq1 [SCRIPTED=1]` | SQ1 run: every source on every scenario (LLM, or scripted without a key) |
+| `make eval [RUN=name] [EXPORT=1]` | evaluate an SQ1 or live run; `EXPORT=1` writes simulator configs with the measured rates |
 
 ## Reproduce the results
 
@@ -57,10 +118,31 @@ The SQ2 and SQ3 numbers in D13 and D21 use **made-up fault rates** (D12) until t
 ## Layout
 
 ```
-go/          node, board and simulator (Go)
-py/          scenario builder, assistants, runners, evaluator, analysis (Python, package privstatus)
-scenarios/   scenario YAML files, validated against docs/schemas/scenario.schema.json
-experiments/ one config per experiment: sq2-*/sq3-* simulator, sq1-* SQ1 runner, live-* live runner
-deploy/      node Dockerfile and a small compose file (make up / make down)
-docs/        see above
+go/
+  cmd/node/        status node; --board runs the central board
+  cmd/sim/         simulator
+  internal/        claim, claimlog, clock, gossip, rules, discovery, faults, node, sim
+py/privstatus/
+  scenarios/       builder: repo, ticket, owner's chat, hidden truth
+  assistants/      owner's, colleague's and asking assistants (scripted and LLM); prompts/
+  runner/          SQ1 runner and live runner
+  eval/            labels, metrics, oversharing, simulator export
+  analysis/        simulator summaries, SQ3 figure and tables
+scenarios/         scenario YAML files (validated against docs/schemas/)
+experiments/       one config per experiment: sq2-*/sq3-* simulator, sq1-* SQ1 runner, live-* live runner
+deploy/            node Dockerfile and a small compose file
+docs/              see below
 ```
+
+The main packages have a README that explains them (`claimlog`, `clock`, `gossip`, `node`, `rules`, `sim`, and every Python package). The small ones (`claim`, `discovery`, `faults`) are explained in their package doc comments and in the node README.
+
+## Docs
+
+- [`docs/build-order.md`](docs/build-order.md): phases and task checklists
+- [`docs/decisions.md`](docs/decisions.md): dated decisions log (D1–D21), results, and open questions
+- [`docs/glossary.md`](docs/glossary.md): the words we use, and their code names
+- [`docs/arguments.md`](docs/arguments.md): safety and convergence arguments
+- [`docs/schemas/`](docs/schemas/): claim, decision and scenario formats (JSON Schema), with examples
+- [`docs/api/openapi.yaml`](docs/api/openapi.yaml): node HTTP API (draft)
+- [`spec.html`](spec.html): early project draft (background; `docs/` wins where they differ)
+- [`AGENTS.md`](AGENTS.md): rules for AI coding tools, and a good repo overview for humans
