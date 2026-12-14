@@ -145,8 +145,6 @@ Three stages, matching [Order](#order): **1** setup, review and pilot · **2** f
 
 ### Jay: code review, OpenRouter setup and two benchmarks
 
-Jay built most of the codebase, so his part has no writing.
-
 **Stage 1**
 - [ ] **OpenRouter setup:** a key with a spending limit, shared with Alisa and Haytham (never committed); two model ids in `experiments/sq1-pilot.json`; providers pinned for the final runs (`providers` in the config, D14).
 - [ ] **Review your areas:** rules and safety test (against `arguments.md`), simulator, assistants and prompts, evaluator and analysis. File issues or small fix PRs.
