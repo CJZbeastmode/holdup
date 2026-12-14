@@ -5,6 +5,7 @@ import (
 	"encoding/csv"
 	"math"
 	"math/rand/v2"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -13,12 +14,12 @@ import (
 	"github.com/CJZbeastmode/holdup/go/internal/rules"
 )
 
-func allRules() []RuleRun {
-	var out []RuleRun
+func allRules() Plan {
+	var runs []RuleRun
 	for _, n := range rules.Names {
-		out = append(out, RuleRun{Rule: n})
+		runs = append(runs, RuleRun{Rule: n})
 	}
-	return out
+	return Plan{Approaches: []string{Protocol}, Rules: runs}
 }
 
 // perfect: no owner faults, always a handoff, no drops.
@@ -194,10 +195,12 @@ func TestRunConfigCSV(t *testing.T) {
 	}
 }
 
-// Every simulator config (experiments/sq2-*.json) must load. Other configs
-// (sq1-*, live-*) are for the Python runners.
+// Every simulator config (experiments/sq2-*.json, sq3-*.json) must load. Other
+// configs (sq1-*, live-*) are for the Python runners.
 func TestExperimentConfigsLoad(t *testing.T) {
-	paths, _ := filepath.Glob("../../../experiments/sq2-*.json")
+	sq2, _ := filepath.Glob("../../../experiments/sq2-*.json")
+	sq3, _ := filepath.Glob("../../../experiments/sq3-*.json")
+	paths := append(sq2, sq3...)
 	if len(paths) == 0 {
 		t.Skip("no simulator configs")
 	}
@@ -215,13 +218,119 @@ func TestConvergenceTime(t *testing.T) {
 	s.POwnerSilent, s.POwnerUnknown, s.POwnerWrong, s.POwnerStale = 0, 0, 0, 0
 	s.CopyingColleagues, s.ExtraNodes = 0, 6
 	for trial := range 50 {
-		o := Run(s, nil, rand.New(rand.NewPCG(9, uint64(trial))))
+		o := Run(s, Plan{}, rand.New(rand.NewPCG(9, uint64(trial))))
 		if math.IsNaN(o.ConvergedHours) || o.ConvergedHours < 0 || o.ConvergedHours > 10 {
 			t.Fatalf("trial %d: converged after %v rounds, want a small number", trial, o.ConvergedHours)
 		}
 	}
 	s.PDrop = 1
-	if o := Run(s, nil, rand.New(rand.NewPCG(9, 0))); !math.IsNaN(o.ConvergedHours) {
+	if o := Run(s, Plan{}, rand.New(rand.NewPCG(9, 0))); !math.IsNaN(o.ConvergedHours) {
 		t.Errorf("with every sync dropped: converged after %v, want never", o.ConvergedHours)
+	}
+}
+
+func all() Plan {
+	p := allRules()
+	p.Approaches = Approaches
+	return p
+}
+
+func decisionsOf(o Outcome, approach string, asker int) []Decision {
+	var out []Decision
+	for _, d := range o.Decisions {
+		if d.Approach == approach && d.Asker == asker {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+func TestEveryApproachDecides(t *testing.T) {
+	s := perfect()
+	s.Askers, s.PBoardForget, s.PBoardDown = 2, 0, 0
+	for trial := range 30 {
+		o := Run(s, all(), rand.New(rand.NewPCG(5, uint64(trial))))
+		if want := 2 * (4 + len(rules.Names)); len(o.Decisions) != want {
+			t.Fatalf("%d decisions, want %d", len(o.Decisions), want)
+		}
+		for asker := range 2 {
+			w := decisionsOf(o, WaitOwner, asker)[0]
+			if w.Decision != claim.Wait || w.Hours != s.OwnerBackHours-s.AskAtHours {
+				t.Errorf("wait_owner: %+v", w)
+			}
+			if d := decisionsOf(o, OwnerOnly, asker)[0]; d.Decision != claim.Wait {
+				t.Errorf("owner_only while the owner is offline: %+v (D9)", d)
+			}
+			// A correct owner who doesn't forget: the board is right.
+			want := claim.Hold
+			if o.TrueStatus == claim.Ready {
+				want = claim.Use
+			}
+			if d := decisionsOf(o, Board, asker)[0]; d.Decision != want || d.Hours != 0 {
+				t.Errorf("board: %+v, want %s", d, want)
+			}
+			// Visible signals always say ready by default (p_visible_ready = 1).
+			if d := decisionsOf(o, VisibleOnly, asker)[0]; d.Decision != claim.Use {
+				t.Errorf("visible_only: %+v", d)
+			}
+		}
+	}
+}
+
+func TestBoardFaults(t *testing.T) {
+	s := perfect()
+	for name, change := range map[string]func(*Setting){
+		"forgot":      func(s *Setting) { s.PBoardForget = 1 },
+		"down":        func(s *Setting) { s.PBoardDown = 1 },
+		"old version": func(s *Setting) { s.POwnerStale = 1 }, // a commit after the owner's entry
+	} {
+		c := s
+		change(&c)
+		o := Run(c, Plan{Approaches: []string{Board}}, rand.New(rand.NewPCG(6, 6)))
+		if d := o.Decisions[0]; d.Decision != claim.Wait {
+			t.Errorf("%s: board decided %s (%s), want wait", name, d.Decision, d.Reason)
+		}
+	}
+}
+
+// The board is one place, so teams always agree on it; protocol nodes decide
+// on their own logs, so with lost messages they sometimes don't.
+func TestAgreement(t *testing.T) {
+	s := DefaultSetting()
+	s.Askers, s.PDrop, s.ClaimTTLHours = 2, 0.6, 30
+	disagreements := 0
+	for trial := range 300 {
+		o := Run(s, all(), rand.New(rand.NewPCG(7, uint64(trial))))
+		if a, b := decisionsOf(o, Board, 0)[0], decisionsOf(o, Board, 1)[0]; a.Decision != b.Decision {
+			t.Fatalf("teams disagree on the board: %s vs %s", a.Decision, b.Decision)
+		}
+		a, b := decisionsOf(o, Protocol, 0), decisionsOf(o, Protocol, 1)
+		for i := range a {
+			if a[i].Decision != b[i].Decision {
+				disagreements++
+			}
+		}
+	}
+	if disagreements == 0 {
+		t.Error("protocol teams never disagreed, even with 60% of syncs lost")
+	}
+}
+
+func TestConfigApproaches(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "c.json")
+	write := func(body string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(`{"name": "c", "trials": 1, "approaches": ["board", "magic"]}`)
+	if _, err := LoadConfig(path); err == nil || !strings.Contains(err.Error(), "magic") {
+		t.Errorf("unknown approach: %v", err)
+	}
+	write(`{"name": "c", "trials": 1}`)
+	c, err := LoadConfig(path)
+	if err != nil || len(c.Plan().Approaches) != 1 || c.Plan().Approaches[0] != Protocol {
+		t.Errorf("default plan: %+v, %v", c.Plan(), err)
 	}
 }

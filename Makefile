@@ -44,8 +44,8 @@ demo:
 		--expect refund-flag-clear-01:R4=hold \
 		--expect payouts-endpoint-copying-05:R4=hold \
 		--expect payouts-endpoint-copying-05:R1=use
-# Runs every simulator config (experiments/sq2-*.json, or EXP=sq2-copies), then summarizes.
-EXP ?= $(basename $(notdir $(wildcard experiments/sq2-*.json)))
+# Runs every simulator config (experiments/sq2-*.json and sq3-*.json, or EXP=sq2-copies), then summarizes.
+EXP ?= $(basename $(notdir $(wildcard experiments/sq2-*.json experiments/sq3-*.json)))
 sim:
 	@for e in $(EXP); do $(GO_RUN) go run ./cmd/sim -config ../experiments/$$e.json -out ../results || exit 1; done
 	cd py && uv run python -m privstatus.analysis.sim_summary $(addprefix ../results/,$(addsuffix .csv,$(EXP)))

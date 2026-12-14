@@ -35,18 +35,41 @@ const (
 	FaultStale   OwnerFault = "stale"
 )
 
+// The five approaches compared in SQ3 (decision schema, `approach`).
+const (
+	VisibleOnly = "visible_only" // visible signals only (code, tests, ticket)
+	Board       = "board"        // the central status board
+	WaitOwner   = "wait_owner"   // wait until the owner is back
+	OwnerOnly   = "owner_only"   // ask only the owner's assistant (pull)
+	Protocol    = "protocol"     // gossip + a decision rule (R1–R5)
+)
+
+// Approaches lists every approach, in a fixed order.
+var Approaches = []string{VisibleOnly, Board, WaitOwner, OwnerOnly, Protocol}
+
 // RuleRun selects one rule with one set of parameters to evaluate.
 type RuleRun struct {
 	Rule   string
 	Params rules.Params
 }
 
-// Decision is what one RuleRun decided in one trial.
+// Plan is what to decide in every trial: the approaches, and for the protocol
+// the rule runs.
+type Plan struct {
+	Approaches []string
+	Rules      []RuleRun
+}
+
+// Decision is what one approach (and for the protocol, one rule run) decided
+// for one asker in one trial.
 type Decision struct {
-	RuleRun
+	Approach string
+	Asker    int // 0 = the first team's asking node
+	RuleRun      // empty unless Approach is protocol
 	Decision claim.Decision
 	NUsed    int
 	Reason   string
+	Hours    float64 // decision time: 0 for use or hold; a wait lasts until the owner is back
 }
 
 // Outcome is the result of one trial.
@@ -96,8 +119,8 @@ type event struct {
 	c    claim.Claim
 }
 
-// Run simulates one trial and evaluates every RuleRun at ask time.
-func Run(s Setting, runs []RuleRun, r *rand.Rand) Outcome {
+// Run simulates one trial and records every planned decision at ask time.
+func Run(s Setting, plan Plan, r *rand.Rand) Outcome {
 	ttl := time.Duration(s.ClaimTTLHours * float64(time.Hour))
 	out := Outcome{ArrivedHours: math.NaN(), ConvergedHours: math.NaN()}
 
@@ -177,6 +200,12 @@ func Run(s Setting, runs []RuleRun, r *rand.Rand) Outcome {
 	for i := range s.ExtraNodes {
 		addNode(fmt.Sprintf("extra%d", i))
 	}
+	// One asking node per team. Extra askers are added last, so a config with
+	// one asker gives exactly the same trial as before askers existed.
+	askers := []*node{askerNode}
+	for i := 2; i <= s.Askers; i++ {
+		askers = append(askers, addNode(fmt.Sprintf("asker%d", i)))
+	}
 
 	// Hour by hour: make the claims due, then each online node syncs with one
 	// random online peer (the whole sync may be dropped).
@@ -219,18 +248,85 @@ func Run(s Setting, runs []RuleRun, r *rand.Rand) Outcome {
 		}
 	}
 
-	// The asker decides with what its log holds at ask time.
-	in := rules.Input{Item: item, Version: current, Owner: owner, Now: at(s.AskAtHours), Claims: askerNode.Log.ForItem(item)}
-	for _, rr := range runs {
-		rule, ok := rules.Get(rr.Rule)
-		if !ok {
-			panic("unknown rule " + rr.Rule) // configs are validated before running
+	// Board faults are drawn after the gossip loop, so they never change what
+	// the protocol sees (configs without the board give the same results).
+	boardForgot := r.Float64() < s.PBoardForget
+	boardDown := r.Float64() < s.PBoardDown
+
+	waitHours := s.OwnerBackHours - s.AskAtHours
+	decide := func(approach string, asker int, rr RuleRun, d claim.Decision, used int, reason string) {
+		hours := 0.0
+		if d == claim.Wait {
+			hours = waitHours
 		}
-		in.Params = rr.Params
-		res := rule(in)
-		out.Decisions = append(out.Decisions, Decision{RuleRun: rr, Decision: res.Decision, NUsed: len(res.Used), Reason: res.Reason})
+		out.Decisions = append(out.Decisions, Decision{Approach: approach, Asker: asker, RuleRun: rr,
+			Decision: d, NUsed: used, Reason: reason, Hours: hours})
+	}
+	ask := at(s.AskAtHours)
+	for i, a := range askers {
+		for _, approach := range plan.Approaches {
+			switch approach {
+			case VisibleOnly:
+				d, reason := claim.Hold, "visible signals say not ready"
+				if visible == claim.Ready {
+					d, reason = claim.Use, "visible signals say ready"
+				}
+				decide(approach, i, RuleRun{}, d, 0, reason)
+			case Board:
+				d, reason := boardDecision(boardForgot, boardDown, ownerVersion, current, out.TrueStatus)
+				decide(approach, i, RuleRun{}, d, 0, reason)
+			case WaitOwner:
+				decide(approach, i, RuleRun{}, claim.Wait, 0, "wait for the owner")
+			case OwnerOnly:
+				d, reason := claim.Wait, "the owner's node is offline (D9)"
+				if ownerNode.online(s.AskAtHours) {
+					d, reason = fromStatus(ownerStatus, out.OwnerFault), "the owner's assistant answered"
+				}
+				decide(approach, i, RuleRun{}, d, 0, reason)
+			case Protocol:
+				in := rules.Input{Item: item, Version: current, Owner: owner, Now: ask, Claims: a.Log.ForItem(item)}
+				for _, rr := range plan.Rules {
+					rule, ok := rules.Get(rr.Rule)
+					if !ok {
+						panic("unknown rule " + rr.Rule) // configs are validated before running
+					}
+					in.Params = rr.Params
+					res := rule(in)
+					decide(approach, i, rr, res.Decision, len(res.Used), res.Reason)
+				}
+			default:
+				panic("unknown approach " + approach) // configs are validated before running
+			}
+		}
 	}
 	return out
+}
+
+// boardDecision: the owner writes the true status by hand when the item is
+// merged (or forgets to). Entries don't expire, but can be about an old version.
+func boardDecision(forgot, down bool, entryVersion, current string, truth claim.Status) (claim.Decision, string) {
+	switch {
+	case down:
+		return claim.Wait, "the board is down"
+	case forgot:
+		return claim.Wait, "the owner never wrote the board"
+	case entryVersion != current:
+		return claim.Wait, "the board entry is about another version"
+	case truth == claim.Ready:
+		return claim.Use, "the board says ready"
+	}
+	return claim.Hold, "the board says not ready"
+}
+
+// fromStatus maps an owner's-assistant answer to a decision (owner_only).
+func fromStatus(st claim.Status, f OwnerFault) claim.Decision {
+	switch {
+	case f == FaultSilent || st == claim.Unknown:
+		return claim.Wait
+	case st == claim.Ready:
+		return claim.Use
+	}
+	return claim.Hold
 }
 
 // allHold reports whether every node in ns holds the claim. An empty set

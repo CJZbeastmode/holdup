@@ -25,6 +25,9 @@ from privstatus.eval.stats import Table, fmt_rate
 # Columns that identify a decision rather than a setting.
 NON_SETTING = {
     "experiment",
+    "approach",
+    "asker",
+    "decision_time_h",
     "point",
     "trial",
     "seed",
@@ -61,6 +64,15 @@ def as_num(v: str) -> float | str:
         return v
 
 
+def run_of(r: dict[str, str]) -> tuple[str, str]:
+    """(sort key, label) of the decision maker: an approach, or a protocol rule run."""
+    approach = r.get("approach") or "protocol"  # CSVs from before SQ3 have no approach
+    if approach != "protocol":
+        return (f"0 {approach}", approach)
+    label = f"{r['rule']} k={r['k']}" + (" os" if r["owner_said_is_owner"] == "true" else "")
+    return (f"1 {label}", label)
+
+
 def summarize(rows: list[dict[str, str]], x: str | None, limit: float) -> str:
     varied = varied_settings(rows)
     if x is None and varied:
@@ -69,7 +81,7 @@ def summarize(rows: list[dict[str, str]], x: str | None, limit: float) -> str:
 
     tables: dict[tuple, Table] = defaultdict(Table)
     for r in rows:
-        run = (r["rule"], r["k"], r["owner_said_is_owner"])
+        run = run_of(r)
         panel = tuple(r[c] for c in panels)
         xv = r[x] if x else ""
         tables[(panel, run, xv)].add(r["true_status"], r["decision"])
@@ -81,7 +93,7 @@ def summarize(rows: list[dict[str, str]], x: str | None, limit: float) -> str:
         runs = sorted({key[1] for key in tables if key[0] == panel})
         xs = sorted({key[2] for key in tables if key[0] == panel}, key=as_num)
         out.append(
-            f"\n{'rule':<4} {'k':>2} {x or '':>18}  {'wrong go-ahead (use | not_ready)':<34}"
+            f"\n{'run':<14} {x or '':>18}  {'wrong go-ahead (use | not_ready)':<34}"
             f" {'wrong hold (hold | ready)':<34} wait"
         )
         breaking: dict[tuple, str] = {}
@@ -94,7 +106,7 @@ def summarize(rows: list[dict[str, str]], x: str | None, limit: float) -> str:
                     continue
                 k, n = t.wrong_go_ahead()
                 out.append(
-                    f"{run[0]:<4} {run[1]:>2} {xv:>18}  {fmt_rate(k, n):<34}"
+                    f"{run[1]:<14} {xv:>18}  {fmt_rate(k, n):<34}"
                     f" {fmt_rate(*t.wrong_hold()):<34} {fmt_rate(*t.wait())}"
                 )
                 if not failed and n and k / n <= limit:
@@ -107,7 +119,38 @@ def summarize(rows: list[dict[str, str]], x: str | None, limit: float) -> str:
         if x:
             out.append(f"\nBreaking point along {x} (wrong go-ahead <= {limit:.0%}):")
             for run, bp in breaking.items():
-                out.append(f"  {run[0]} k={run[1]} owner_said_is_owner={run[2]}: {bp}")
+                out.append(f"  {run[1]}: {bp}")
+    return "\n".join(out)
+
+
+def consistency(rows: list[dict[str, str]]) -> str:
+    """Agreement (all asking teams decide the same, per trial) and mean decision time,
+    per run and setting. Agreement needs CSVs with more than one asker."""
+    if "decision_time_h" not in rows[0]:
+        return ""
+    varied = varied_settings(rows)
+    by_trial: dict[tuple, set[str]] = defaultdict(set)
+    hours: dict[tuple, list[float]] = defaultdict(list)
+    askers: set[str] = set()
+    for r in rows:
+        key = (run_of(r), tuple(r[c] for c in varied))
+        by_trial[(key, r["point"], r["trial"])].add(r["decision"])
+        hours[key].append(float(r["decision_time_h"] or 0))
+        askers.add(r["asker"])
+    agree: dict[tuple, list[int]] = defaultdict(lambda: [0, 0])
+    for (key, _, _), decisions in by_trial.items():
+        agree[key][0] += len(decisions) == 1
+        agree[key][1] += 1
+    multi = len(askers) > 1
+    out = [
+        "\nAgreement (all teams decide the same) and mean decision time (hours)"
+        + ("" if multi else " — one asker only: no agreement")
+    ]
+    out.append(f"{'run':<14} {', '.join(varied) or 'setting':>24}  {'agreement':<34} time")
+    for key in sorted(hours, key=lambda k: (k[0][0], tuple(map(as_num, k[1])))):
+        a = fmt_rate(*agree[key]) if multi else "—"
+        mean = sum(hours[key]) / len(hours[key])
+        out.append(f"{key[0][1]:<14} {', '.join(key[1]) or 'all':>24}  {a:<34} {mean:.1f}")
     return "\n".join(out)
 
 
@@ -160,6 +203,7 @@ def main(argv: list[str] | None = None) -> None:
         )
         print(title)
         print(summarize(rows, args.x, args.limit))
+        print(consistency(rows))
         print(convergence(rows))
         print()
 

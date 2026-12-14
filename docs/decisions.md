@@ -275,6 +275,36 @@ A dated log of project decisions. Newest at the bottom. This becomes the method 
 - **Follow-up (open):** should a `going_offline` handoff be sent earlier, or wait until a peer confirms it? This is now a measured design question.
 - **Affects:** `py/privstatus/eval` (export), `go/internal/sim` (new column), `py/privstatus/analysis/sim_summary.py`, `docs/arguments.md`.
 
+## D19 — SQ3 in the simulator: model and expectations (written before running)
+- **Date:** 2026-12-14
+- **Status:** accepted (expectations; results go in a later entry)
+- **Agreed by:** Jay (to confirm with group)
+- **Model:** every trial now decides with all five approaches, for `askers` teams (SQ3 configs: 2). The rest of the trial is unchanged (D12).
+  - `visible_only`: the visible signals say ready → use, else hold.
+  - `board`: the owner writes the **true status by hand** at merge time, so the owner's assistant isn't involved. The owner forgets with `p_board_forget` (default 0.2, made up: see the open question on board forgetting rate), and the board is down at ask time with `p_board_down` (0.02). Entries don't expire, but an entry about an older version (stale fault) means wait.
+  - `wait_owner`: always wait.
+  - `owner_only`: a pull to the owner's node. Under D9 it's offline whenever the owner is away, so at ask time this is the same as `wait_owner`.
+  - `protocol`: R1–R5 on each asker's own log.
+  - **Decision time:** 0 for use or hold; a wait lasts until the owner is back (`owner_back_hours`, default 264 h = online 24 h + 10 days).
+  - Board faults are drawn after the gossip loop, and extra askers are added last, so configs without SQ3 settings reproduce D13 exactly (checked: 60,000 rows identical).
+- **Sweeps:** `experiments/sq3-*.json`, 2,000 trials per point:
+  - `copies`: copying colleagues 0–6;
+  - `board-forget`: forgetting rate 0–0.8;
+  - `absence`: ask time 36–252 h (claims last 168 h);
+  - `owner-wrong`: owner's-assistant error rate 0–0.3.
+- **Expectations:**
+  1. `visible_only` goes ahead on every not-ready item while `p_visible_ready = 1` (wrong go-ahead ≈ 100%). It never waits, and teams always agree.
+  2. `board` makes **no** wrong go-aheads (the owner writes the truth). It waits ≈ `p_board_forget` + `p_board_down` + stale share (≈ 30% at defaults, ≈ 80% at forget 0.8). Teams always agree (one place).
+  3. `wait_owner` and `owner_only`: 100% wait, 0 errors, decision time 192 h, full agreement.
+  4. `protocol`:
+     - R5's wrong go-ahead ≈ the owner's-assistant error (D13: ~5%) and grows linearly with `p_owner_wrong`; it waits ~30%.
+     - R2–R4 ≈ 30% wrong go-ahead once a colleague copies; R1 worst.
+     - Agreement ≈ 100% without message loss (both askers converge before the ask).
+  5. **Main trade-off:** the board is the safest approach that still decides (0 wrong go-aheads), but its wait rate rises with forgetting. R5 has a fixed wait rate (~30%) but pays a small wrong go-ahead rate set by the owner's assistant. We expect the board to wait more than R5 once `p_board_forget` exceeds ~0.25.
+  6. **Absence:** once the ask is later than `claim_ttl` after the owner left (ask > 192 h), the owner's claims have expired. R2–R4 then go ahead on copies, R5 waits, and the board is unaffected (no expiry).
+- **Caveat:** the board model is optimistic (a human writing the truth, no misreading). Its only failures are forgetting and downtime. If the board were filled in by assistants, it would inherit their SQ1 error rates.
+- **Affects:** `go/internal/sim` (approaches, askers, decision time, board settings), CSV columns, `sim_summary`, `experiments/sq3-*.json`.
+
 ---
 
 ## Open questions

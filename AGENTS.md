@@ -61,7 +61,7 @@ make check     # Go gofmt/vet/test -race + Python ruff/pytest (incl. schema vali
 make fmt       # format Go and Python
 make up        # docker compose: 3 nodes + board on ports 8081-8084 (make down stops them)
 make demo      # live run of spec §4.10 on real nodes in Docker (fails if the asker doesn't hold)
-make sim       # simulator: every experiments/sq2-*.json → results/*.csv + summary (EXP=name for one)
+make sim       # simulator: every experiments/sq2-*.json and sq3-*.json → results/*.csv + summary (EXP=name for one)
 make scenarios # build scenarios/*.yaml into build/<id>/ (repo, ticket, chat, hidden truth)
 make sq1       # SQ1 run (SQ1=sq1-pilot; needs OPENROUTER_API_KEY; SCRIPTED=1 runs without an LLM)
 make eval      # evaluate an SQ1 run (RUN=sq1-pilot; EXPORT=1 writes simulator configs)
@@ -70,7 +70,7 @@ make eval      # evaluate an SQ1 run (RUN=sq1-pilot; EXPORT=1 writes simulator c
 - `make` runs Go in the `golang:1.23` Docker image if Go isn't installed locally.
 - golangci-lint runs in CI only (config: `go/.golangci.yml`).
 - Schema validation lives in `py/tests/test_schemas.py`: every file in `scenarios/` and `docs/schemas/examples/` is checked, plus a list of invalid records that must be rejected. When you change a schema, update the examples and add a rejection case.
-- Experiment configs by prefix: `sq2-*` simulator, `sq1-*` SQ1 runner, `live-*` live runner.
+- Experiment configs by prefix: `sq2-*` and `sq3-*` simulator, `sq1-*` SQ1 runner, `live-*` live runner.
 - Go module: `github.com/CJZbeastmode/holdup/go`. Python package: `privstatus` (in `py/`, managed by `uv`; commit `uv.lock`).
 
 ## Conventions
