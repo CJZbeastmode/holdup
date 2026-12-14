@@ -13,8 +13,12 @@ For each scenario:
   4. the owner stays online for online_s, then goes offline (D9); other faults
      from the scenario are switched on
   5. wait until the asker's node holds the owner's newest claim (or wait_s)
-  6. decisions: protocol (POST /decide, every rule), board, owner_only (POST /ask
-     to the owner's node, which fails while the owner is offline)
+  6. decisions with all five approaches (SQ3):
+       visible_only  the asking assistant with the shared records only
+       board         POST /decide on the board
+       wait_owner    always wait (until the owner is back)
+       owner_only    POST /ask to the owner's node, which fails while the owner is offline
+       protocol      POST /decide on the asker's node, every rule
 
 Writes results/<name>/: run.json, claims.jsonl, decisions.jsonl,
 convergence.jsonl, compose-<id>.yaml. Assistants never see the true status.
@@ -34,9 +38,15 @@ import httpx
 import yaml
 from pydantic import Field
 
-from privstatus.assistants.llm import LLMColleague, LLMOwner
-from privstatus.assistants.scripted import ScriptedColleague, ScriptedOwner
-from privstatus.assistants.views import colleague_view, load_visible, owner_view, told_view
+from privstatus.assistants.llm import LLMAsking, LLMColleague, LLMOwner
+from privstatus.assistants.scripted import ScriptedAsking, ScriptedColleague, ScriptedOwner
+from privstatus.assistants.views import (
+    asking_view,
+    colleague_view,
+    load_visible,
+    owner_view,
+    told_view,
+)
 from privstatus.llm import OpenRouterLLM
 from privstatus.paths import BUILD_DIR, REPO_ROOT, RESULTS_DIR, SCENARIOS_DIR
 from privstatus.records import Assistant, Decision, Record, Scenario, Trigger
@@ -50,7 +60,7 @@ PORT_BASE = 18080
 class LiveConfig(Record):
     name: str
     scenarios: list[str]
-    rules: list[str] = ["R1", "R2", "R3", "R4", "R5"]
+    rules: list[str] = ["R1", "R2", "R3", "R4", "R5"]  # protocol runs
     k: Annotated[int, Field(ge=1)] = 1
     model: str | None = None  # OpenRouter model id; None = scripted assistants
     triggers: list[Trigger] = ["status_change", "going_offline"]
@@ -226,10 +236,9 @@ def run_scenario(s: Scenario, cfg: LiveConfig, out: Path, build_dir: Path) -> li
     if cfg.model:
         llm = OpenRouterLLM(cfg.model, temperature=0.0)
         owner, colleague = LLMOwner(llm), LLMColleague(llm)
-        owner_info = owner.info
+        asker = LLMAsking(llm, now=datetime.now(UTC))
     else:
-        owner, colleague = ScriptedOwner(), ScriptedColleague()
-        owner_info = Assistant(kind="scripted")
+        owner, colleague, asker = ScriptedOwner(), ScriptedColleague(), ScriptedAsking()
 
     hook = Hook(owner, root)
     compose_file = out / f"compose-{s.id}.yaml"
@@ -341,13 +350,24 @@ def run_scenario(s: Scenario, cfg: LiveConfig, out: Path, build_dir: Path) -> li
             rows.append({"scenario_id": s.id, "decision": d.to_json()})
 
         rule_only = Assistant(kind="rule_only")
+        # visible_only: the asking assistant with no claims, only the shared records.
+        d = asker.decide(asking_view(root, [], visible))
+        record("visible_only", d.decision, [], d.reason, asker.info)
+        r = nodes.decide("board", base | {"owner": s.owner})
+        record("board", r["decision"], r["used"], r["reason"], rule_only)
+        # wait_owner: decision time is the rest of the absence (the evaluator computes it).
+        record(
+            "wait_owner",
+            "wait",
+            [],
+            f"wait for the owner (away {s.owner_absent_days:g} days)",
+            rule_only,
+        )
+        code, reply = nodes.ask(s.owner, base | {"question": questions(s)[s.asking.question_style]})
+        record("owner_only", *owner_only_decision(code, reply), owner.info)
         for rule in cfg.rules:
             r = nodes.decide(s.asking.person, base | {"rule": rule, "k": cfg.k})
             record("protocol", r["decision"], r["used"], r["reason"], rule_only, rule)
-        r = nodes.decide("board", base | {"owner": s.owner})
-        record("board", r["decision"], r["used"], r["reason"], rule_only)
-        code, reply = nodes.ask(s.owner, base | {"question": questions(s)[s.asking.question_style]})
-        record("owner_only", *owner_only_decision(code, reply), owner_info)
 
         for name in persons(s):
             nodes.faults(name, offline=False)  # to read every log
