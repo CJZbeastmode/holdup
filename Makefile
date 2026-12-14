@@ -1,5 +1,5 @@
 # Run `make check` before every PR. Go checks run in Docker if Go isn't installed.
-.PHONY: help check go-check py-check fmt up demo sim scenarios sq1
+.PHONY: help check go-check py-check fmt up demo sim scenarios sq1 eval
 
 GO_IMAGE ?= golang:1.23
 ifeq ($(shell command -v go 2>/dev/null),)
@@ -16,6 +16,7 @@ help:
 	@echo "make sim     run simulator sweeps in experiments/ and summarize (EXP=name for one)"
 	@echo "make scenarios  build scenarios/*.yaml into build/ (IDS=\"a b\" for some)"
 	@echo "make sq1     SQ1 run: SQ1=sq1-pilot (needs OPENROUTER_API_KEY); SCRIPTED=1 for no LLM"
+	@echo "make eval    evaluate an SQ1 run: RUN=sq1-pilot; EXPORT=1 writes simulator configs"
 
 check: go-check py-check
 
@@ -47,3 +48,8 @@ scenarios:
 SQ1 ?= sq1-pilot
 sq1:
 	cd py && uv run python -m privstatus.runner.sq1 ../experiments/$(SQ1).json $(if $(SCRIPTED),--scripted)
+
+# Evaluates results/$(RUN); EXPORT=1 also writes simulator configs to experiments/.
+RUN ?= sq1-pilot
+eval:
+	cd py && uv run python -m privstatus.eval ../results/$(RUN) $(if $(EXPORT),--export-sim ../experiments)

@@ -105,14 +105,14 @@ Assistants (`py/privstatus/assistants`), structured JSON output via OpenRouter (
 - [x] Model + version recorded with every call (`calls.jsonl`: exact model id, provider, tokens, cost; D14)
 
 Evaluator (`py/privstatus/eval`):
-- [ ] Decision records stored raw; all counts and rates computed by the evaluator (see glossary, Metrics)
-- [ ] Decision table (2×3 counts: true status × `use`/`hold`/`wait`) per approach, rule and fault setting
-- [ ] Rates with true-status denominators, each reported with count, denominator and CI
-- [ ] Classify each source's wrong answers: stale, silent, wrong, copied
-- [ ] Oversharing check: planted markers found in any output
-- [ ] Unprompted-status rate (general vs direct question) and staleness effect
-- [ ] Bootstrap 95% CIs
-- [ ] Export per-source fault rates in a format the simulator reads
+- [x] Decision records stored raw; all counts and rates computed by the evaluator (see glossary, Metrics)
+- [x] Decision table (2×3 counts: true status × `use`/`hold`/`wait`) per approach, rule and fault setting
+- [x] Rates with true-status denominators, each reported with count, denominator and CI
+- [x] Classify each source's wrong answers: stale, silent, wrong, copied (`eval/labels.py`)
+- [x] Oversharing check: planted markers found in any output
+- [x] Unprompted-status rate (general vs direct question) and staleness effect
+- [x] Bootstrap 95% CIs (shared with the simulator summary: `eval/stats.py`)
+- [x] Export per-source fault rates in a format the simulator reads (`make eval EXPORT=1` → `experiments/sq2-<run>-<model>.json`)
 
 Scenarios:
 - [ ] Grow from 5 to 20–30, balanced across kinds and ready / not-ready (§6)
