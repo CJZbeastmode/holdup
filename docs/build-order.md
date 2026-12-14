@@ -142,11 +142,11 @@ Runner (`py/privstatus/runner`):
 - [x] CI: one short end-to-end run with scripted assistants ("Demo" job: `make demo`)
 
 Writing:
-- [ ] Safety argument (R2+ never `use` after owner's newest `not_ready` arrives)
-- [ ] Convergence argument (gossip reaches all online nodes once one online node holds the claim)
-- [ ] Measure convergence time in the simulator
+- [x] Safety argument (R2+ never `use` after owner's newest `not_ready` arrives): `docs/arguments.md`
+- [x] Convergence argument (gossip reaches all online nodes once one online node holds the claim): `docs/arguments.md`
+- [x] Measure convergence time in the simulator (`owner_claim_converged_h`, `sq2-convergence`; D18)
 
-**Done when:** `make demo` passes from a clean checkout and both arguments are written.
+**Done when:** `make demo` passes from a clean checkout and both arguments are written. ✅
 
 ---
 

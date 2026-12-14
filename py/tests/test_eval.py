@@ -122,7 +122,8 @@ def test_sim_export_matches_go_settings(scripted_run):
     r = evaluate(scripted_run)
     rates = sim_rates(r, scripted_run, "scripted")
     assert set(rates) <= go_setting_fields()
-    assert rates["p_owner_stale"] == 0.4 and rates["p_owner_silent"] == 0.0
+    # Measured stale answers are stamped current, so they count as wrong (D18).
+    assert rates["p_owner_wrong"] == 0.4 and rates["p_owner_stale"] == 0.0
     assert sum(v for k, v in rates.items() if k.startswith("p_owner_")) <= 1
     cfg = sim_config(scripted_run, "vendor/Model-1", rates)
     assert cfg["name"] == "sq2-t-vendor-model-1" and cfg["base"] == rates

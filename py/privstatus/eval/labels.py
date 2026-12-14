@@ -10,7 +10,7 @@
 
 "Stale" here means the chat is older than the truth (style outdated, or a teammate
 knows something newer). The claim is still stamped with the current version, so
-it looks current to the rules (see the open question on stale owners).
+it looks current to the rules: for them it is a wrong claim (D18).
 """
 
 from typing import Any
