@@ -94,13 +94,15 @@ Scenario builder (`py/privstatus/scenarios`):
 - [x] Plant private markers in the chat
 - [x] Hidden acceptance tests stored apart from what assistants can see (generated from `true_status`, D15)
 
-Assistants (`py/privstatus/assistants`), structured JSON output:
-- [ ] Owner's assistant: chat log → claim (push and pull); only owned items; triggers from D10 (status change, item visible, new commit, going offline, before expiry); write only on change
-- [ ] Colleague's assistant: repo + ticket → claim (`based_on: code | tests | ticket`); `owner_told` trigger → claim with `based_on: owner_said`
-- [ ] Claim lifetime (`claim_ttl`) as an experiment setting
-- [ ] Asking assistant: task + claims → `use | hold | wait`
+Assistants (`py/privstatus/assistants`), structured JSON output via OpenRouter (D14):
+- [x] SQ1 runner (`py/privstatus/runner/sq1.py`, `make sq1`): raw answers, claims, decisions and calls per run
+- [ ] Pilot run (D16) with real models, read by hand
+- [x] Owner's assistant: chat log → claim (push and pull); only owned items; triggers from D10 (status change, item visible, new commit, going offline, before expiry); write only on change
+- [x] Colleague's assistant: repo + ticket → claim (`based_on: code | tests | ticket`); `owner_told` trigger → claim with `based_on: owner_said`
+- [x] Claim lifetime (`claim_ttl`) as an experiment setting (`claim_ttl_hours` in SQ1 configs)
+- [x] Asking assistant: task + claims → `use | hold | wait`
 - [x] Scripted (non-LLM) versions of all three, for CI and tests (`assistants/scripted.py`)
-- [ ] Model + version recorded with every call
+- [x] Model + version recorded with every call (`calls.jsonl`: exact model id, provider, tokens, cost; D14)
 
 Evaluator (`py/privstatus/eval`):
 - [ ] Decision records stored raw; all counts and rates computed by the evaluator (see glossary, Metrics)

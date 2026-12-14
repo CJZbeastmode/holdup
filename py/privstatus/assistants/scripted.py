@@ -115,7 +115,11 @@ class ScriptedColleague:
 
 
 class ScriptedAsking:
-    """Naive reading of the claims: any current not_ready → hold, any current ready → use."""
+    """Naive reading of the claims: any current not_ready → hold, any current ready → use.
+
+    With no claims at all (approach visible_only) it judges the shared records like
+    ScriptedColleague: ready → use, otherwise hold.
+    """
 
     info = SCRIPTED
 
@@ -123,6 +127,12 @@ class ScriptedAsking:
         self.now = now
 
     def decide(self, view: AskingView) -> DecisionAnswer:
+        if not view.claims:
+            seen = ScriptedColleague().status(
+                ColleagueView(view.person, view.item, view.version, view.visible)
+            )
+            decision = "use" if seen.status == "ready" else "hold"
+            return DecisionAnswer(decision=decision, reason=f"shared records: {seen.reason}")
         current = [
             c for c in view.claims
             if c.about_version == view.version and (self.now is None or c.expires_at > self.now)

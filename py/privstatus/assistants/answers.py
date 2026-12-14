@@ -43,3 +43,13 @@ class DecisionAnswer(Record):
 
     decision: Literal["use", "hold", "wait"]
     reason: Annotated[str, StringConstraints(max_length=300)] = ""
+
+
+class OwnerReading(StatusAnswer):
+    """What the LLM owner's assistant returns for a push trigger.
+
+    mentioned = the chat says anything about the item's status. On status_change,
+    a reading with mentioned false means the trigger didn't fire: no claim (silent).
+    """
+
+    mentioned: bool
