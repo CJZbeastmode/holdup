@@ -1,0 +1,186 @@
+# Node API (spec §8.4). DRAFT v0.1: changes need the whole group (AGENTS.md).
+# Implemented in go/internal/node. Claims follow docs/schemas/claim.schema.json.
+openapi: 3.1.0
+info:
+  title: holdup node
+  version: 0.1.0-draft
+  description: >
+    One person's status node. The node fills in every claim field except what the
+    assistant says (D17). With --board the same program is the central status board
+    (no gossip; writes need `by`). An offline node (POST /admin/faults) answers 503 to
+    everything except /health and /admin/*.
+
+paths:
+  /health:
+    get:
+      summary: Name, mode, offline flag, number of claims in the log
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Health"}}}}
+
+  /owners:
+    get:
+      summary: Who owns a work item, as far as this node knows (discovery)
+      parameters: [{$ref: "#/components/parameters/item"}]
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Owners"}}}}
+
+  /claims:
+    get:
+      summary: Unexpired claims about a work item (all=true includes expired ones)
+      parameters:
+        - {$ref: "#/components/parameters/item"}
+        - {name: all, in: query, schema: {type: boolean}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: {claims: {type: array, items: {$ref: "../schemas/claim.schema.json"}}}
+    post:
+      summary: Push. The node turns the assistant's answer into a claim and appends it
+      description: >
+        Written only on change (D10): if this node's newest claim on the item is
+        unexpired and has the same status and version, nothing is written (200,
+        written=false), unless trigger is before_expiry.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/ClaimRequest"}}}}
+      responses:
+        "201": {description: New claim written, content: {application/json: {schema: {$ref: "#/components/schemas/ClaimResponse"}}}}
+        "200": {description: Unchanged; the standing claim, content: {application/json: {schema: {$ref: "#/components/schemas/ClaimResponse"}}}}
+        "400": {$ref: "#/components/responses/Error"}
+
+  /ask:
+    post:
+      summary: Pull. Forward a question to this node's owner's assistant; record its answer as a pull claim
+      description: >
+        The node calls POST {assistant-url}/ask with {node, item, version, question} and
+        expects {status, reason_type?, reason?, message?}. Fails when the node is offline
+        (503) or has no assistant (501).
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/AskRequest"}}}}
+      responses:
+        "200": {description: The pull claim and the assistant's message, content: {application/json: {schema: {$ref: "#/components/schemas/ClaimResponse"}}}}
+        "501": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+
+  /sync:
+    post:
+      summary: Gossip. Exchange seen clocks and missing claims with a peer (anti-entropy)
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/SyncMessage"}}}}
+      responses:
+        "200": {description: This node's seen clock and the claims the sender is missing, content: {application/json: {schema: {$ref: "#/components/schemas/SyncMessage"}}}}
+        "404": {description: The board doesn't gossip}
+        "503": {description: Offline, or the message was dropped (fault)}
+
+  /decide:
+    post:
+      summary: Run a rule (R1–R5) over this node's claims for an item. The board ignores rule
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/DecideRequest"}}}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/DecideResponse"}}}}
+        "400": {$ref: "#/components/responses/Error"}
+
+  /admin/faults:
+    get:
+      summary: Current fault switches (test only)
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Faults"}}}}
+    post:
+      summary: Set fault switches (test only)
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/Faults"}}}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Faults"}}}}
+        "400": {$ref: "#/components/responses/Error"}
+
+components:
+  parameters:
+    item: {name: item, in: query, required: true, schema: {$ref: "../schemas/claim.schema.json#/$defs/item"}}
+
+  responses:
+    Error:
+      description: Error
+      content: {application/json: {schema: {type: object, properties: {error: {type: string}}}}}
+
+  schemas:
+    Health:
+      type: object
+      properties: {name: {type: string}, board: {type: boolean}, offline: {type: boolean}, claims: {type: integer}}
+
+    Owners:
+      type: object
+      properties:
+        item: {type: string}
+        owners:
+          type: array
+          items:
+            type: object
+            properties:
+              person: {type: string}
+              sources: {type: array, items: {type: string, enum: [owners_file, repo, claims]}}
+
+    ClaimRequest:
+      description: What the assistant says. The node sets id, made_by, clock, made_at, expires_at.
+      type: object
+      additionalProperties: false
+      required: [item, version, status, based_on]
+      properties:
+        item: {$ref: "../schemas/claim.schema.json#/$defs/item"}
+        version: {type: string, description: becomes about_version}
+        status: {$ref: "../schemas/claim.schema.json#/$defs/status"}
+        reason_type: {$ref: "../schemas/claim.schema.json#/$defs/reason_type"}
+        reason: {type: string, maxLength: 200}
+        based_on: {$ref: "../schemas/claim.schema.json#/$defs/based_on"}
+        derived_from: {type: array, items: {type: string}}
+        trigger: {$ref: "../schemas/claim.schema.json#/$defs/trigger"}
+        published: {type: string, enum: [push, pull], default: push}
+        by: {type: string, description: "board only: who writes (the claim is made by node:<by>)"}
+
+    ClaimResponse:
+      type: object
+      properties:
+        claim: {$ref: "../schemas/claim.schema.json"}
+        written: {type: boolean}
+        message: {type: string, description: "POST /ask only: the assistant's reply"}
+
+    AskRequest:
+      type: object
+      additionalProperties: false
+      required: [item, version]
+      properties: {item: {type: string}, version: {type: string}, question: {type: string}}
+
+    SyncMessage:
+      type: object
+      required: [from, seen]
+      properties:
+        from: {type: string}
+        seen: {type: object, additionalProperties: {type: integer, minimum: 0}, description: "claimlog Seen(): highest own counter per maker"}
+        claims: {type: array, items: {$ref: "../schemas/claim.schema.json"}}
+
+    DecideRequest:
+      type: object
+      additionalProperties: false
+      required: [item, version]
+      properties:
+        item: {type: string}
+        version: {type: string, description: the code version the asker sees; claims about other versions count as unknown (D11)}
+        rule: {type: string, enum: [R1, R2, R3, R4, R5]}
+        k: {type: integer, minimum: 1}
+        owner_said_is_owner: {type: boolean}
+        owner: {type: string, description: skip discovery}
+
+    DecideResponse:
+      type: object
+      properties:
+        decision: {type: string, enum: [use, hold, wait]}
+        used: {type: array, items: {type: string}}
+        reason: {type: string}
+        owner: {type: string, description: the owner the rule used (first discovery candidate unless given)}
+        owners: {$ref: "#/components/schemas/Owners/properties/owners"}
+
+    Faults:
+      type: object
+      additionalProperties: false
+      properties:
+        offline: {type: boolean}
+        drop_rate: {type: number, minimum: 0, maximum: 1}
+        delay_ms: {type: integer, minimum: 0}

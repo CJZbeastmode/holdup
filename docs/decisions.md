@@ -241,6 +241,21 @@ A dated log of project decisions. Newest at the bottom. This becomes the method 
   8. **Asking:** `visible_only` goes ahead on most not-ready items (wrong go-ahead). `owner_only` follows the owner's answer, so it fails on 03 and 04.
 - **Analysis:** read every raw answer by hand first (5 scenarios × 2 models × 3 repeats). Then label each answer (correct / unknown / silent / wrong / stale) against the true status, with counts and bootstrap CIs per style and model (evaluator, part 4). The pilot is too small for firm rates; it checks the pipeline and the prompts.
 
+## D17 — Node design (phase 2)
+- **Date:** 2026-12-14
+- **Status:** accepted
+- **Agreed by:** Jay (to confirm with group; the API draft needs the whole group)
+- **Decision:**
+  1. **The node fills in the claim.** `POST /claims` takes only what the assistant says (item, version, status, reason type, reason, `based_on`, trigger). The Go node sets id, clock, maker and times, and applies D10's write-only-on-change rule. One place, so assistants can't get it wrong.
+  2. **Pull goes through a hook.** `POST /ask` forwards to the owner's assistant at `--assistant-url`. A pull fails exactly when the owner's node is offline (D9), as in the real setting.
+  3. **Discovery without announcements.** Owner candidates come from an `OWNERS` file, the repo history (first author of a commit adding the item's name), and nodes that wrote `owner_chat` claims about the item. That last source replaces the spec's "I own these items" records, so no schema change is needed. Every candidate is returned; `/decide` uses the first unless told otherwise.
+  4. **Out-of-date marking is not stored.** The asker passes its version to `/decide`, and claims about other versions count as unknown (D11). The log stays append-only.
+  5. **The board is the same program** with `--board`: no gossip, writes name their author (`by`), and teams read the owner's newest entry (ready → use, not_ready → hold, anything else → wait).
+  6. **Fault switches** per node: offline (refuse everything but `/health` and `/admin`, stop gossiping), drop rate and delay for syncs.
+- **Why:** keeps protocol logic in Go and assistant logic in Python. No new record types. Every SQ3 approach can run against the same nodes.
+- **Known limits:** discovery's repo source is a heuristic (first author who added the name). With several candidates, `/decide` uses only the first; asking every candidate is left to the runner.
+- **Affects:** `go/internal/node`, `go/internal/discovery`, `go/internal/faults`, `go/cmd/node`, `docs/api/openapi.yaml` (draft).
+
 ---
 
 ## Open questions
