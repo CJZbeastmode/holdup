@@ -47,3 +47,29 @@ def test_breaking_point():
     assert "Breaking point along copying_colleagues" in out
     assert "R1 k=1 owner_said_is_owner=false: 0" in out
     assert "R5 k=1 owner_said_is_owner=false: >= 2" in out
+
+
+def test_convergence_counts_each_trial_once():
+    from privstatus.analysis.sim_summary import convergence
+
+    def row(point, trial, rule, conv, nodes):
+        return {
+            "point": point,
+            "trial": trial,
+            "rule": rule,
+            "extra_nodes": nodes,
+            "owner_claim_converged_h": conv,
+        }
+
+    rows = [
+        row("0", "0", "R1", "1", "2"),
+        row("0", "0", "R4", "1", "2"),  # same trial, 2 rules
+        row("0", "1", "R1", "3", "2"),
+        row("0", "1", "R4", "3", "2"),
+        row("1", "0", "R1", "", "8"),
+        row("1", "0", "R4", "", "8"),  # never
+    ]
+    text = convergence(rows)
+    lines = [line for line in text.splitlines() if line.startswith(("2 ", "8 "))]
+    assert lines[0].split()[:4] == ["2", "2", "3", "3"]  # n=2 trials, median 3 (upper), p90 3
+    assert "1/1" in lines[1]  # never

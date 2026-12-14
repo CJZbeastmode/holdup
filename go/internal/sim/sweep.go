@@ -129,6 +129,7 @@ func (c Config) Points() ([]Setting, error) {
 var fixedColumns = []string{
 	"experiment", "point", "trial", "seed", "rule", "k", "owner_said_is_owner",
 	"true_status", "decision", "n_used", "owner_fault", "owner_claims", "owner_claim_arrived_h",
+	"owner_claim_converged_h",
 }
 
 // RunConfig runs every trial of every point and writes one CSV row per
@@ -161,16 +162,13 @@ func RunConfig(c Config, w io.Writer) (rows int, err error) {
 			// how many points or trials come before it.
 			r := rand.New(rand.NewPCG(c.Seed, uint64(p)<<32|uint64(t)))
 			o := Run(s, runs, r)
-			arrived := ""
-			if !math.IsNaN(o.ArrivedHours) {
-				arrived = strconv.FormatFloat(o.ArrivedHours, 'f', -1, 64)
-			}
+			arrived, converged := hours(o.ArrivedHours), hours(o.ConvergedHours)
 			for _, d := range o.Decisions {
 				row := []string{
 					c.Name, strconv.Itoa(p), strconv.Itoa(t), strconv.FormatUint(c.Seed, 10),
 					d.Rule, strconv.Itoa(max(d.Params.K, 1)), strconv.FormatBool(d.Params.OwnerSaidIsOwner),
 					string(o.TrueStatus), string(d.Decision), strconv.Itoa(d.NUsed),
-					string(o.OwnerFault), strconv.Itoa(o.OwnerClaims), arrived,
+					string(o.OwnerFault), strconv.Itoa(o.OwnerClaims), arrived, converged,
 				}
 				if err := cw.Write(append(row, settingVals...)); err != nil {
 					return rows, err
@@ -181,4 +179,12 @@ func RunConfig(c Config, w io.Writer) (rows int, err error) {
 	}
 	cw.Flush()
 	return rows, errors.Join(cw.Error())
+}
+
+// hours formats a time in hours for the CSV; NaN (never) is an empty cell.
+func hours(h float64) string {
+	if math.IsNaN(h) {
+		return ""
+	}
+	return strconv.FormatFloat(h, 'f', -1, 64)
 }

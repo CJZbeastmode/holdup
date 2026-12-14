@@ -29,7 +29,7 @@ Time is in simulated hours from the moment the item is merged (t = 0).
    | silent | `p_owner_silent` | none at all (every trigger missed) |
    | unknown | `p_owner_unknown` | `unknown` |
    | wrong | `p_owner_wrong` | the opposite of the truth |
-   | stale | `p_owner_stale` | about v1, while the code is now v2; status is a coin flip |
+   | stale | `p_owner_stale` | about v1, while the code is now v2 (the `new_commit` trigger was missed); status is a coin flip. A claim stamped v2 but repeating an old chat is a **wrong** claim (D18) |
    | correct | the rest | the truth |
 
    The owner claims at t = 0 (`item_visible`) and renews at 90% of the lifetime while online (`before_expiry`). With `p_handoff` it writes a handoff just before going offline (`going_offline`). At `owner_online_hours` the owner's node goes offline (D9).
@@ -76,7 +76,12 @@ One CSV row per trial × rule × K × owner's-side setting. Raw records only; al
 | `n_used` | claims behind the decision |
 | `owner_fault`, `owner_claims` | what the owner's assistant did |
 | `owner_claim_arrived_h` | when the asker first held the owner's newest claim (empty if never) |
+| `owner_claim_converged_h` | convergence time: rounds (hours) from the owner's last claim until every node online at that hour held it (empty if never) |
 | every setting field | so results can be grouped by any setting |
+
+## Convergence
+
+`make sim EXP=sq2-convergence` sweeps the number of nodes and the drop rate, and the summary prints the convergence time per setting (median, 90th percentile, max, share never). Within one hour nodes sync one after another, so a claim can travel several hops in one "round". The numbers are a lower bound on rounds. See `docs/arguments.md`.
 
 ## First results
 

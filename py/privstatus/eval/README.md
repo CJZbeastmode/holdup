@@ -25,7 +25,7 @@ It prints a report and writes all counts to `results/<run>/eval.json` (counts on
 | `wrong` | any other wrong status |
 | `error` | no valid answer from the model, even after the retry |
 
-"Stale" means the chat is older than the truth (style `outdated`, or a teammate knows something newer). The claim is still stamped with the current version, so it looks current to the rules (see the open question on stale owners in `docs/decisions.md`).
+"Stale" means the chat is older than the truth (style `outdated`, or a teammate knows something newer). The claim is still stamped with the current version, so it looks current to the rules (D18). The label keeps the cause visible in SQ1 results.
 
 ## Report sections ([`sq1.py`](sq1.py))
 
@@ -46,12 +46,12 @@ Claim and decision reasons are copies of the answers, so they are not counted tw
 
 | Simulator setting | Measured as |
 |---|---|
-| `p_owner_silent` / `_unknown` / `_wrong` / `_stale` | share of owner's push answers with that label (errors left out) |
+| `p_owner_silent` / `_unknown` | share of owner's push answers with that label (errors left out) |
+| `p_owner_wrong` | share labelled `wrong` **or `stale`**: a stale answer is stamped with the current version, so the rules see a wrong claim (D18) |
+| `p_owner_stale` | `0`: the simulator's stale (claims left about the old version after a missed `new_commit`) isn't measured by SQ1 |
 | `p_visible_ready` | share of colleague answers saying ready on not-ready items |
 
 Then `make sim EXP=sq2-<run>-<model>`. A test checks that the exported field names match the Go `Setting` JSON tags.
-
-**Caveat:** the simulator's stale owner claims about the old version, while a real stale claim is stamped current. Until the simulator models that (open question), `p_owner_stale` understates the harm.
 
 ## Limits
 

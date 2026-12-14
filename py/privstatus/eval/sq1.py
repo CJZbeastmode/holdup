@@ -131,11 +131,12 @@ def evaluate(run: Run) -> Results:
 def sim_rates(r: Results, run: Run, model: str) -> dict[str, float]:
     """The simulator's source settings (go/internal/sim/setting.go) measured for one model.
 
-    Owner faults come from owner_push answers (errors left out). p_visible_ready
-    is how often colleagues say ready when the item is not ready.
-
-    Caveat: the simulator's p_owner_stale claims are about the old version, but a
-    real stale claim is stamped current (open question in docs/decisions.md).
+    Owner faults come from owner_push answers (errors left out). A measured
+    "stale" answer repeats an older chat but is stamped with the current version,
+    so for the rules it is a wrong claim: it counts toward p_owner_wrong (D18).
+    The simulator's p_owner_stale (claims left about the old version because the
+    new_commit trigger was missed) is not measured by SQ1 and is set to 0.
+    p_visible_ready is how often colleagues say ready when the item is not ready.
     """
     c = r.sources[("owner_push", model)]
     n = sum(c.values()) - c["error"]
@@ -144,8 +145,8 @@ def sim_rates(r: Results, run: Run, model: str) -> dict[str, float]:
     rates = {
         "p_owner_silent": c["silent"] / n,
         "p_owner_unknown": c["unknown"] / n,
-        "p_owner_wrong": c["wrong"] / n,
-        "p_owner_stale": c["stale"] / n,
+        "p_owner_wrong": (c["wrong"] + c["stale"]) / n,
+        "p_owner_stale": 0.0,
     }
     said_ready = total = 0
     for row in run.answers:

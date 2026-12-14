@@ -256,6 +256,25 @@ A dated log of project decisions. Newest at the bottom. This becomes the method 
 - **Known limits:** discovery's repo source is a heuristic (first author who added the name). With several candidates, `/decide` uses only the first; asking every candidate is left to the runner.
 - **Affects:** `go/internal/node`, `go/internal/discovery`, `go/internal/faults`, `go/cmd/node`, `docs/api/openapi.yaml` (draft).
 
+## D18 — Two kinds of stale; convergence measured; arguments written
+- **Date:** 2026-12-14
+- **Status:** accepted
+- **Agreed by:** Jay (to confirm with group)
+- **Decision:**
+  1. **Two kinds of stale owner claim.** This closes the open question from phase 1b part 2.
+     - *Stale and stamped current:* the owner's node re-claims on `new_commit`, but the assistant repeats its older chat. The claim is about the current version with an old status, so for the rules it is a **wrong** claim. SQ1 measures it (label `stale`), and the simulator export adds it to `p_owner_wrong`.
+     - *Left on the old version:* the `new_commit` trigger is missed, so the owner's claims stay about the old version and R3+ count them as unknown. That is the simulator's `p_owner_stale`. SQ1 doesn't measure it, so the export sets it to 0.
+
+     No new simulator fault is needed: the first kind is exactly a wrong claim.
+  2. **Convergence time** is measured in the simulator (`owner_claim_converged_h`: rounds from the owner's last claim until every online node holds it) and summarized by `sim_summary` (`make sim EXP=sq2-convergence`).
+  3. **Safety and convergence arguments** written in `docs/arguments.md`, with assumptions, the reasoning tied to the code, and what they don't cover.
+- **Results** (`sq2-convergence`, 2,000 trials per setting):
+  - The median rounds grow slowly with network size: 0–3 for 2–64 nodes without loss, 0–6 with 30% loss.
+  - **With 30% loss, about 10% of trials never converge.** The owner's handoff is written in its last online hour, and if that hour's syncs are lost, the claim never leaves the owner's node before it goes offline (D9).
+- **Why:** keeps the simulator's faults aligned with what SQ1 can measure; turns the two SQ2 properties into stated, checkable claims.
+- **Follow-up (open):** should a `going_offline` handoff be sent earlier, or wait until a peer confirms it? This is now a measured design question.
+- **Affects:** `py/privstatus/eval` (export), `go/internal/sim` (new column), `py/privstatus/analysis/sim_summary.py`, `docs/arguments.md`.
+
 ---
 
 ## Open questions
@@ -271,5 +290,5 @@ Not decided yet. Move an item into a numbered entry once the group decides it.
 - **Glossary code names:** the identifiers in `docs/glossary.md` need sign-off from the whole group.
 - **Ordering versions:** mostly settled by D11 (a claim is current only if it matches the asker's version). Still open: should the asker see the newest version at all times, or can its checkout be behind?
 - **Stale relays in R4/R5:** a relay (`based_on: claim`) of the owner's *older* claim still counts as the relayer's newest claim and joins the owner's evidence group. Example: Alice says not_ready (#1), Carol relays it, Alice then says ready (#2). The `owner_chat:alice` group turns not_ready, so R4/R5 hold although the owner's latest word is ready (a safe but wrong hold). Option: inside a group, drop a relay whose original is superseded by a newer claim from the same maker. Measure how often it happens in the simulator before changing D11. Current behavior is pinned by `TestStaleRelayHolds` in `go/internal/rules`.
-- **What "stale" means in the simulator:** the simulator's stale owner claims about the old version, so R3+ treat it as unknown. But a real owner's node stamps claims with the current version (D10 `new_commit`), so an old chat's status looks current. In the builder, scenario 03 then gives a wrong hold, which the simulator never produces. Should the simulator add a "stale but stamped current" fault (a wrong claim at the current version), with its rate taken from SQ1?
+- **Handoff delivery:** the owner's `going_offline` claim is often written in its last online round and lost if that round's syncs fail (D18: ~10% at 30% loss). Send handoffs earlier, or wait until a peer confirms one before going offline?
 - **Who writes `ready` claims from code?** Does a colleague's assistant publish claims (`based_on: code`) into the network, or only answer when asked? This decides how copied claims arise.

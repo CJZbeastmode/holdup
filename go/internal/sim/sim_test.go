@@ -207,3 +207,21 @@ func TestExperimentConfigsLoad(t *testing.T) {
 		}
 	}
 }
+
+// Convergence time: with no message loss the owner's last claim reaches every
+// online node; when every sync is dropped it never does.
+func TestConvergenceTime(t *testing.T) {
+	s := DefaultSetting()
+	s.POwnerSilent, s.POwnerUnknown, s.POwnerWrong, s.POwnerStale = 0, 0, 0, 0
+	s.CopyingColleagues, s.ExtraNodes = 0, 6
+	for trial := range 50 {
+		o := Run(s, nil, rand.New(rand.NewPCG(9, uint64(trial))))
+		if math.IsNaN(o.ConvergedHours) || o.ConvergedHours < 0 || o.ConvergedHours > 10 {
+			t.Fatalf("trial %d: converged after %v rounds, want a small number", trial, o.ConvergedHours)
+		}
+	}
+	s.PDrop = 1
+	if o := Run(s, nil, rand.New(rand.NewPCG(9, 0))); !math.IsNaN(o.ConvergedHours) {
+		t.Errorf("with every sync dropped: converged after %v, want never", o.ConvergedHours)
+	}
+}

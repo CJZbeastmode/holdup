@@ -55,7 +55,11 @@ type Outcome struct {
 	OwnerFault   OwnerFault
 	OwnerClaims  int     // claims the owner's node made
 	ArrivedHours float64 // when the asker first held the owner's newest claim; NaN if never
-	Decisions    []Decision
+	// ConvergedHours: hours from the owner's last claim until every node online
+	// at that hour held it (convergence time). One gossip round per hour, so it
+	// is also a number of rounds. NaN if it never happened before the ask.
+	ConvergedHours float64
+	Decisions      []Decision
 }
 
 // node is a simulated node: the real gossip replica plus when it is online.
@@ -95,7 +99,7 @@ type event struct {
 // Run simulates one trial and evaluates every RuleRun at ask time.
 func Run(s Setting, runs []RuleRun, r *rand.Rand) Outcome {
 	ttl := time.Duration(s.ClaimTTLHours * float64(time.Hour))
-	out := Outcome{ArrivedHours: math.NaN()}
+	out := Outcome{ArrivedHours: math.NaN(), ConvergedHours: math.NaN()}
 
 	// Truth and versions. A stale owner's claims are about v1; the code moved to v2.
 	out.TrueStatus = claim.NotReady
@@ -177,14 +181,16 @@ func Run(s Setting, runs []RuleRun, r *rand.Rand) Outcome {
 	// Hour by hour: make the claims due, then each online node syncs with one
 	// random online peer (the whole sync may be dropped).
 	var ownerNewest string
+	var ownerNewestHour float64
 	for h := 0; float64(h) <= s.AskAtHours; h++ {
 		hour := float64(h)
 		for _, e := range events {
 			if e.hour >= hour && e.hour < hour+1 && e.hour <= s.AskAtHours {
 				c := e.by.make(e.c)
 				if e.by == ownerNode {
-					ownerNewest = c.ID
+					ownerNewest, ownerNewestHour = c.ID, hour
 					out.OwnerClaims++
+					out.ConvergedHours = math.NaN() // a newer claim: start measuring again
 				}
 			}
 		}
@@ -208,6 +214,9 @@ func Run(s Setting, runs []RuleRun, r *rand.Rand) Outcome {
 		if ownerNewest != "" && math.IsNaN(out.ArrivedHours) && askerNode.Log.Has(ownerNewest) {
 			out.ArrivedHours = hour
 		}
+		if ownerNewest != "" && math.IsNaN(out.ConvergedHours) && allHold(online, ownerNewest) {
+			out.ConvergedHours = hour - ownerNewestHour
+		}
 	}
 
 	// The asker decides with what its log holds at ask time.
@@ -222,6 +231,17 @@ func Run(s Setting, runs []RuleRun, r *rand.Rand) Outcome {
 		out.Decisions = append(out.Decisions, Decision{RuleRun: rr, Decision: res.Decision, NUsed: len(res.Used), Reason: res.Reason})
 	}
 	return out
+}
+
+// allHold reports whether every node in ns holds the claim. An empty set
+// (nobody online) does not count as converged.
+func allHold(ns []*node, id string) bool {
+	for _, n := range ns {
+		if !n.Log.Has(id) {
+			return false
+		}
+	}
+	return len(ns) > 0
 }
 
 func opposite(s claim.Status) claim.Status {

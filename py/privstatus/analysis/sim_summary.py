@@ -37,6 +37,7 @@ NON_SETTING = {
     "owner_fault",
     "owner_claims",
     "owner_claim_arrived_h",
+    "owner_claim_converged_h",
 }
 
 
@@ -110,6 +111,34 @@ def summarize(rows: list[dict[str, str]], x: str | None, limit: float) -> str:
     return "\n".join(out)
 
 
+def convergence(rows: list[dict[str, str]]) -> str:
+    """Convergence time per setting: rounds (hours) from the owner's last claim until
+    every online node held it. One value per trial (rows repeat per rule run)."""
+    if "owner_claim_converged_h" not in rows[0]:
+        return ""
+    varied = varied_settings(rows)
+    trials: dict[tuple, dict[tuple, str]] = defaultdict(dict)
+    for r in rows:
+        key = tuple(r[c] for c in varied)
+        trials[key][(r["point"], r["trial"])] = r["owner_claim_converged_h"]
+    out = [
+        "\nConvergence (rounds until every online node holds the owner's last claim)",
+        f"{', '.join(varied) or 'setting':<30} {'n':>6} {'median':>7} {'p90':>5} {'max':>5}  never",
+    ]
+    for key in sorted(trials, key=lambda k: tuple(map(as_num, k))):
+        vals = list(trials[key].values())
+        hs = sorted(float(v) for v in vals if v != "")
+        never = len(vals) - len(hs)
+        label = ", ".join(key) or "all"
+        if hs:
+            med, p90 = hs[len(hs) // 2], hs[min(len(hs) - 1, int(0.9 * len(hs)))]
+            stats = f"{med:>7g} {p90:>5g} {hs[-1]:>5g}"
+        else:
+            stats = f"{'—':>7} {'—':>5} {'—':>5}"
+        out.append(f"{label:<30} {len(vals):>6} {stats}  {fmt_rate(never, len(vals))}")
+    return "\n".join(out)
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -131,6 +160,7 @@ def main(argv: list[str] | None = None) -> None:
         )
         print(title)
         print(summarize(rows, args.x, args.limit))
+        print(convergence(rows))
         print()
 
 

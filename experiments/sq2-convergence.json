@@ -1,0 +1,13 @@
+{
+  "name": "sq2-convergence",
+  "seed": 4,
+  "trials": 2000,
+  "rules": ["R4"],
+  "k": [1],
+  "owner_said_is_owner": [false],
+  "base": {"p_owner_silent": 0, "copying_colleagues": 0},
+  "sweep": {
+    "extra_nodes": [0, 2, 6, 14, 30, 62],
+    "p_drop": [0, 0.3]
+  }
+}
