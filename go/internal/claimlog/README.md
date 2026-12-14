@@ -5,14 +5,16 @@ A node's memory: an **append-only** list of every claim it has made or received.
 - Claims are only ever added. Nothing is edited or deleted; a newer claim supersedes an older one only when the rules read the log.
 - The log doesn't decide what counts. Expiry, newest-per-source, versions and evidence groups are the job of [`rules`](../rules/).
 - Safe for concurrent use (HTTP API, gossip and decisions run at the same time in a node).
-- In memory only for now. Persistence to one append-only file comes in phase 2.
+- In memory (`New`) or backed by **one append-only file** (`Open`): one claim per line (JSON), reloaded on start.
 
 ## API
 
 | Method | Does |
 |---|---|
-| `New()` | Empty log. Returns `*Log`: one shared log per node. |
-| `Append(c)` | Adds `c` unless a claim with the same ID is already there. Returns whether it was added. |
+| `New()` | Empty in-memory log. Returns `*Log`: one shared log per node. |
+| `Open(path)` | Loads the file at `path` (created if missing) and appends every new claim to it. |
+| `Close()` | Closes the file (nothing to do for an in-memory log). |
+| `Append(c)` | Adds `c` unless a claim with the same ID is already there. Returns whether it was added, and an error if the file write failed (then `c` is not added). |
 | `Len()`, `Has(id)` | Size, and whether a claim is present. |
 | `All()` | Every claim, in arrival order (a copy). |
 | `ForItem(item)` | Every claim about one work item: what the rules get as input. |
@@ -23,9 +25,16 @@ A node's memory: an **append-only** list of every claim it has made or received.
 
 `Append` copies the claim's clock and `derived_from`, and `All`, `ForItem` and `Seen` return copies. Callers can't change what's stored, and readers never share memory with a writer.
 
+## The file
+
+- One claim per line, in arrival order. Duplicates are never written, so the file holds exactly what the log holds.
+- A claim is written to the file **before** it is added in memory, so the node never reports a claim it would lose on restart.
+- **Crash in the middle of a write:** a last line without a newline was never reported as added. `Open` drops it from the file and continues.
+- Any other bad line is an error naming the line: the file was damaged, and the node shouldn't silently drop claims.
+
 ## How gossip uses it
 
-`Seen` and `Missing` make one anti-entropy round:
+`Seen` and `Missing` make one anti-entropy round (the real code is in [`gossip`](../gossip/)):
 
 ```
 A → B:  A.Seen()               "I have alice up to 2, carol up to 1"

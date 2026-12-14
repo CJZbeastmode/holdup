@@ -2,7 +2,7 @@
 
 The simulator: one work item, its owner, colleagues and an asking node, gossiping claims on a **fake clock**, with sources that fail at set rates. For each trial it records what every decision rule decides. Thousands of trials per setting give the SQ2 numbers.
 
-It reuses the real `claim`, `claimlog` and `rules` packages, so the simulator tests the same code the node will run.
+It reuses the real `claim`, `claimlog`, `gossip` and `rules` packages, so the simulator tests the same code the node runs.
 
 ## Running
 
@@ -36,7 +36,7 @@ Time is in simulated hours from the moment the item is merged (t = 0).
 3. **Copying colleagues** (`copying_colleagues`) each publish a `based_on: code` claim at a random time before the ask. It says ready, unless the item is not ready and `p_visible_ready` fails.
 4. **Told teammates** (`told_teammates`) publish the truth as `owner_said` at a random time while the owner is online.
 5. **Extra nodes** (`extra_nodes`) only relay.
-6. **Every hour:** claims due that hour are made, then each online node does one full sync (`Seen`/`Missing`) with one random online peer. With `p_drop` the whole sync is dropped. Only whole syncs are dropped, so logs never have gaps (see the claimlog README).
+6. **Every hour:** claims due that hour are made, then each online node does one anti-entropy round (`gossip.Round`) with one random online peer. With `p_drop` the whole sync is dropped. Only whole syncs are dropped, so logs never have gaps (see the claimlog README).
 7. **At `ask_at_hours`** the asker runs every rule in the config on what its log holds.
 
 All claims last `claim_ttl_hours`.
