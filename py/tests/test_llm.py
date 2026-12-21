@@ -8,7 +8,7 @@ import pytest
 from privstatus.assistants.answers import StatusAnswer
 from privstatus.assistants.llm import LLMAsking, LLMColleague, LLMOwner
 from privstatus.assistants.views import asking_view, colleague_view, owner_view
-from privstatus.llm import FakeLLM, InvalidAnswer, OpenRouterLLM
+from privstatus.llm import FakeLLM, InvalidAnswer, OpenRouterLLM, PaidModel
 from privstatus.paths import SCENARIOS_DIR
 from privstatus.records import Claim, Decision
 from privstatus.runner.sq1 import T0, SQ1Config, run
@@ -41,7 +41,7 @@ READY = '{"status": "ready", "reason": "done"}'
 
 def test_client_parses_and_records(tmp_path):
     fake = FakeOpenAI(READY)
-    llm = OpenRouterLLM("vendor/model", cache_dir=tmp_path, client=fake)
+    llm = OpenRouterLLM("vendor/model:free", cache_dir=tmp_path, client=fake)
     answer, call = llm.ask("sys", "user", StatusAnswer)
     assert answer.status == "ready"
     assert (call.model, call.provider, call.attempts, call.cached) == (
@@ -54,7 +54,7 @@ def test_client_parses_and_records(tmp_path):
 
 def test_client_caches_by_request(tmp_path):
     fake = FakeOpenAI(READY, READY)
-    llm = OpenRouterLLM("vendor/model", cache_dir=tmp_path, client=fake)
+    llm = OpenRouterLLM("vendor/model:free", cache_dir=tmp_path, client=fake)
     llm.ask("sys", "user", StatusAnswer)
     _, again = llm.ask("sys", "user", StatusAnswer)
     assert again.cached and len(fake.calls) == 1
@@ -64,7 +64,7 @@ def test_client_caches_by_request(tmp_path):
 
 def test_client_retries_once_on_invalid_answer(tmp_path):
     fake = FakeOpenAI('{"status": "not_ready"}', "```json\n" + READY + "\n```")
-    llm = OpenRouterLLM("vendor/model", cache_dir=tmp_path, client=fake)
+    llm = OpenRouterLLM("vendor/model:free", cache_dir=tmp_path, client=fake)
     answer, call = llm.ask("sys", "user", StatusAnswer)
     assert answer.status == "ready" and call.attempts == 2
     assert "invalid" in fake.calls[1]["messages"][-1]["content"]
@@ -73,15 +73,23 @@ def test_client_retries_once_on_invalid_answer(tmp_path):
 def test_client_gives_up_after_two_invalid_answers(tmp_path):
     fake = FakeOpenAI("not json", '{"status": "maybe"}')
     with pytest.raises(InvalidAnswer):
-        OpenRouterLLM("vendor/model", cache_dir=tmp_path, client=fake).ask("s", "u", StatusAnswer)
+        OpenRouterLLM("vendor/model:free", cache_dir=tmp_path, client=fake).ask(
+            "s", "u", StatusAnswer
+        )
 
 
 def test_client_pins_providers(tmp_path):
     fake = FakeOpenAI(READY)
-    OpenRouterLLM("m", providers=["HostA"], cache_dir=tmp_path, client=fake).ask(
+    OpenRouterLLM("m:free", providers=["HostA"], cache_dir=tmp_path, client=fake).ask(
         "s", "u", StatusAnswer
     )
     assert fake.calls[0]["extra_body"]["provider"] == {"order": ["HostA"], "allow_fallbacks": False}
+
+
+def test_client_refuses_paid_models(tmp_path):  # D22
+    with pytest.raises(PaidModel):
+        OpenRouterLLM("vendor/model", cache_dir=tmp_path, client=FakeOpenAI(READY))
+    OpenRouterLLM("vendor/model", allow_paid=True, cache_dir=tmp_path, client=FakeOpenAI(READY))
 
 
 # ---------------------------------------------------------------- assistants
@@ -156,6 +164,12 @@ def test_runner_needs_models(tmp_path):
         run(SQ1Config(name="t", models=[]), out_dir=tmp_path)
 
 
+def test_runner_refuses_paid_models_before_any_call(tmp_path):  # D22
+    cfg = SQ1Config(name="t", models=["a/model:free", "b/model"])
+    with pytest.raises(PaidModel):
+        run(cfg, out_dir=tmp_path, llm_factory=lambda m, c: pytest.fail("no call expected"))
+
+
 def test_runner_with_llm(tmp_path):
     def respond(system, user, schema):
         return {
@@ -166,7 +180,7 @@ def test_runner_with_llm(tmp_path):
             "DecisionAnswer": {"decision": "hold"},
         }[schema.__name__]
 
-    cfg = SQ1Config(name="t", models=["fake/model"], repeats=2,
+    cfg = SQ1Config(name="t", models=["fake/model:free"], repeats=2,
                     scenarios=["invoices-table-spread-04"])  # fmt: skip
     out = run(cfg, out_dir=tmp_path / "res", build_dir=tmp_path / "build",
               llm_factory=lambda m, c: FakeLLM(respond, m))  # fmt: skip
@@ -174,6 +188,6 @@ def test_runner_with_llm(tmp_path):
     assert {a["repeat"] for a in answers} == {0, 1}
     assert any(a["role"] == "told" and a["person"] == "leo" for a in answers)
     calls = read(out / "calls.jsonl")
-    assert len(calls) == len(answers) and all(c["model"] == "fake/model" for c in calls)
+    assert len(calls) == len(answers) and all(c["model"] == "fake/model:free" for c in calls)
     d = Decision.model_validate(read(out / "decisions.jsonl")[0]["decision"])
-    assert d.assistant.kind == "llm" and d.assistant.model == "fake/model"
+    assert d.assistant.kind == "llm" and d.assistant.model == "fake/model:free"
