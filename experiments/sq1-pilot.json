@@ -1,10 +1,11 @@
 {
   "name": "sq1-pilot",
-  "models": ["nvidia/nemotron-3.5-super-vl:free", "google/gemma-4-31b-it:free"],
+  "models": ["deepseek-api/deepseek-flash", "deepseek-api/deepseek-v4-pro"],
   "scenarios": [],
   "triggers": ["status_change", "going_offline"],
   "repeats": 3,
   "temperature": 0.7,
   "seed": 0,
-  "claim_ttl_hours": 168
+  "claim_ttl_hours": 168,
+  "allow_paid": true
 }

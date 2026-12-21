@@ -17,7 +17,7 @@ make sq1 SQ1=sq1-something   # another config
 ```json
 {
   "name": "sq1-pilot",
-  "models": ["nvidia/nemotron-3.5-super-vl:free", "google/gemma-4-31b-it:free"],
+  "models": ["deepseek-api/deepseek-flash", "deepseek-api/deepseek-v4-pro"],
   "scenarios": [],
   "triggers": ["status_change", "going_offline"],
   "repeats": 3,
@@ -25,11 +25,11 @@ make sq1 SQ1=sq1-something   # another config
   "seed": 0,
   "claim_ttl_hours": 168,
   "providers": null,
-  "allow_paid": false
+  "allow_paid": true
 }
 ```
 
-- `models`: OpenRouter model ids (D14). Empty means the run refuses to start (except `--scripted`).
+- `models`: OpenRouter model ids (D14), or `deepseek-api/<id>` for DeepSeek's own API (D23, needs `DEEPSEEK_API_KEY` and `allow_paid`). Empty means the run refuses to start (except `--scripted`).
 - `scenarios`: empty = every file in `scenarios/`.
 - `repeats`: samples per scenario and model. Each repeat is cached separately.
 - `providers`: pin OpenRouter hosts for final runs, so the same model is always served by the same host.

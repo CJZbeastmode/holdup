@@ -368,7 +368,7 @@ A dated log of project decisions. Newest at the bottom. This becomes the method 
 - **Status:** accepted
 - **Agreed by:** Jay (to confirm with group)
 - **Decision:** every LLM run uses OpenRouter's free model variants (model ids ending in `:free`). `OpenRouterLLM` refuses any other id, and the SQ1 runner checks all models before the first call. A run that really needs a paid model sets `"allow_paid": true` in its config; the flag is stored in `run.json` with the rest of the config, so it shows up in the results.
-- **Pilot models:** `nvidia/nemotron-3.5-super-vl:free` and `google/gemma-4-31b-it:free`, both open-weight, from two model families. Chosen on 2026-12-21 from open-weight models whose free variant accepts `response_format`. Moving aliases (ids starting with `~`) are avoided because they change the model under the same id.
+- **Free models tested:** `nvidia/nemotron-3.5-super-vl:free` and `google/gemma-4-31b-it:free`, both open-weight, from two model families. (The pilot itself runs on DeepSeek, D23.) Chosen on 2026-12-21 from open-weight models whose free variant accepts `response_format`. Moving aliases (ids starting with `~`) are avoided because they change the model under the same id.
   - A first try with `z-ai/glm-5.3:free` and Gemma failed: most free variants share one upstream quota for all OpenRouter users (`limit_source: upstream_provider_shared_pool`) and answered 429 on the first call. Nemotron answered (one scenario, 6 calls, all valid on the first try).
   - Gemma runs through OpenRouter's BYOK with a Google AI Studio key, so it uses our own free Google quota instead of the shared pool. The Google key lives only in the OpenRouter account settings; `.env` still holds one key (D14). Calls record the provider (`Google AI Studio`).
   - Nemotron is a reasoning model: its hidden thinking counts against `max_tokens`, so the default is 1500 (was 600; its longest smoke-test answer used 456).
@@ -382,6 +382,29 @@ A dated log of project decisions. Newest at the bottom. This becomes the method 
   - **Provider pinning** (`providers`) may have fewer hosts to choose from for free variants.
 - **Free-tier key:** until the account has bought credits, the key is capped at a small number of requests per day, too few for the pilot.
 - **Affects:** `py/privstatus/llm.py`, `py/privstatus/runner/sq1.py`, `py/privstatus/runner/live.py`, `experiments/sq1-pilot.json`.
+
+---
+
+## D23 — DeepSeek models through DeepSeek's own API
+- **Date:** 2026-12-21
+- **Status:** accepted
+- **Agreed by:** Jay (to confirm with group)
+- **Decision:** model ids that start with `deepseek-api/` (for example `deepseek-api/deepseek-chat`) are sent straight to DeepSeek's API (`https://api.deepseek.com`, key `DEEPSEEK_API_KEY` in `.env`) and billed to our DeepSeek account. Every other id still goes through OpenRouter (D14). This is the one exception to D14's "no direct provider keys".
+- **Why:**
+  - Jay already has a funded DeepSeek account and prefers DeepSeek's own billing.
+  - OpenRouter can't use a DeepSeek key: none of its 21 DeepSeek models is hosted by DeepSeek itself (checked 2026-12-21), so DeepSeek calls through OpenRouter are always billed to OpenRouter credits.
+  - The change is small: the same `openai` client with another base URL and key (`Api` in `py/privstatus/llm.py`).
+- **Watch out:**
+  - **Paid.** Direct DeepSeek ids need `"allow_paid": true` in the config (D22).
+  - **Model versions.** DeepSeek's API names models by alias, and DeepSeek can upgrade the model behind an alias. Record the model id DeepSeek returns with every call (`calls.jsonl`), note the run date, and do the final runs in one short window.
+  - **JSON.** DeepSeek's API takes plain JSON mode (`json_object`), not a JSON schema. The schema is still in the prompt and every answer is validated with Pydantic, with one retry.
+  - **Cost.** DeepSeek doesn't report cost per call, so `cost_usd` is `null` for these calls. For the cost table (T6), use the token counts in `calls.jsonl` and DeepSeek's price list, or the DeepSeek billing page.
+  - **Teammates** need `DEEPSEEK_API_KEY` in their `.env` (Jay shares it privately) or run only OpenRouter models.
+  - `providers` (host pinning) doesn't apply to direct DeepSeek calls.
+- **Pilot models:** `deepseek-api/deepseek-flash` (DeepSeek-V4.1-Flash, build 1214; cheap) and `deepseek-api/deepseek-v4-pro` (stronger), with `allow_paid`. Both are open-weight.
+- **Smoke test (2026-12-21):** `refund-flag-clear-01`, one repeat per model: 12 of 12 calls valid on the first try, every claim and decision correct (`not_ready`, `hold`). About 8k input and 3k output tokens; the balance didn't visibly change.
+- **Limit:** both pilot models are from one family. The free `nvidia/nemotron-3.5-super-vl:free` (D22) is the candidate for a second family in the full run, once the OpenRouter daily limit allows it.
+- **Affects:** `py/privstatus/llm.py` (`OpenRouterLLM` renamed `ApiLLM`), `py/privstatus/runner/sq1.py`, `.env.example`, `experiments/sq1-pilot.json`.
 
 ---
 

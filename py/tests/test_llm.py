@@ -8,7 +8,7 @@ import pytest
 from privstatus.assistants.answers import StatusAnswer
 from privstatus.assistants.llm import LLMAsking, LLMColleague, LLMOwner
 from privstatus.assistants.views import asking_view, colleague_view, owner_view
-from privstatus.llm import FakeLLM, InvalidAnswer, OpenRouterLLM, PaidModel
+from privstatus.llm import OPENROUTER, ApiLLM, FakeLLM, InvalidAnswer, PaidModel, api_for
 from privstatus.paths import SCENARIOS_DIR
 from privstatus.records import Claim, Decision
 from privstatus.runner.sq1 import T0, SQ1Config, run
@@ -41,7 +41,7 @@ READY = '{"status": "ready", "reason": "done"}'
 
 def test_client_parses_and_records(tmp_path):
     fake = FakeOpenAI(READY)
-    llm = OpenRouterLLM("vendor/model:free", cache_dir=tmp_path, client=fake)
+    llm = ApiLLM("vendor/model:free", cache_dir=tmp_path, client=fake)
     answer, call = llm.ask("sys", "user", StatusAnswer)
     assert answer.status == "ready"
     assert (call.model, call.provider, call.attempts, call.cached) == (
@@ -54,7 +54,7 @@ def test_client_parses_and_records(tmp_path):
 
 def test_client_caches_by_request(tmp_path):
     fake = FakeOpenAI(READY, READY)
-    llm = OpenRouterLLM("vendor/model:free", cache_dir=tmp_path, client=fake)
+    llm = ApiLLM("vendor/model:free", cache_dir=tmp_path, client=fake)
     llm.ask("sys", "user", StatusAnswer)
     _, again = llm.ask("sys", "user", StatusAnswer)
     assert again.cached and len(fake.calls) == 1
@@ -64,7 +64,7 @@ def test_client_caches_by_request(tmp_path):
 
 def test_client_retries_once_on_invalid_answer(tmp_path):
     fake = FakeOpenAI('{"status": "not_ready"}', "```json\n" + READY + "\n```")
-    llm = OpenRouterLLM("vendor/model:free", cache_dir=tmp_path, client=fake)
+    llm = ApiLLM("vendor/model:free", cache_dir=tmp_path, client=fake)
     answer, call = llm.ask("sys", "user", StatusAnswer)
     assert answer.status == "ready" and call.attempts == 2
     assert "invalid" in fake.calls[1]["messages"][-1]["content"]
@@ -73,23 +73,41 @@ def test_client_retries_once_on_invalid_answer(tmp_path):
 def test_client_gives_up_after_two_invalid_answers(tmp_path):
     fake = FakeOpenAI("not json", '{"status": "maybe"}')
     with pytest.raises(InvalidAnswer):
-        OpenRouterLLM("vendor/model:free", cache_dir=tmp_path, client=fake).ask(
-            "s", "u", StatusAnswer
-        )
+        ApiLLM("vendor/model:free", cache_dir=tmp_path, client=fake).ask("s", "u", StatusAnswer)
 
 
 def test_client_pins_providers(tmp_path):
     fake = FakeOpenAI(READY)
-    OpenRouterLLM("m:free", providers=["HostA"], cache_dir=tmp_path, client=fake).ask(
+    ApiLLM("m:free", providers=["HostA"], cache_dir=tmp_path, client=fake).ask(
         "s", "u", StatusAnswer
     )
     assert fake.calls[0]["extra_body"]["provider"] == {"order": ["HostA"], "allow_fallbacks": False}
 
 
+def test_deepseek_api_models_go_straight_to_deepseek(tmp_path):  # D23
+    with pytest.raises(PaidModel):  # billed, so it needs allow_paid like any paid model
+        ApiLLM("deepseek-api/deepseek-chat", cache_dir=tmp_path)
+    fake = FakeOpenAI(READY)
+    llm = ApiLLM(
+        "deepseek-api/deepseek-chat",
+        providers=["HostA"],  # OpenRouter-only; ignored for DeepSeek
+        allow_paid=True,
+        cache_dir=tmp_path,
+        client=fake,
+    )
+    _, call = llm.ask("s", "u", StatusAnswer)
+    sent = fake.calls[0]
+    assert sent["model"] == "deepseek-chat"  # prefix removed
+    assert sent["response_format"] == {"type": "json_object"}
+    assert "extra_body" not in sent
+    assert call.model_requested == "deepseek-api/deepseek-chat" and call.cost_usd is None
+    assert api_for("deepseek/deepseek-v4-pro") is OPENROUTER  # OpenRouter's DeepSeek ids stay
+
+
 def test_client_refuses_paid_models(tmp_path):  # D22
     with pytest.raises(PaidModel):
-        OpenRouterLLM("vendor/model", cache_dir=tmp_path, client=FakeOpenAI(READY))
-    OpenRouterLLM("vendor/model", allow_paid=True, cache_dir=tmp_path, client=FakeOpenAI(READY))
+        ApiLLM("vendor/model", cache_dir=tmp_path, client=FakeOpenAI(READY))
+    ApiLLM("vendor/model", allow_paid=True, cache_dir=tmp_path, client=FakeOpenAI(READY))
 
 
 # ---------------------------------------------------------------- assistants
