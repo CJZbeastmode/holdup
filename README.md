@@ -57,7 +57,7 @@ Exact definitions: [`docs/glossary.md`](docs/glossary.md) and [`docs/decisions.m
 Needs [uv](https://docs.astral.sh/uv/) and Docker. Go 1.23+ is optional: without it, `make` runs Go in the `golang:1.23` image.
 
 ```sh
-cp .env.example .env     # OpenRouter key for LLM runs; never commit .env
+cp .env.example .env     # OpenRouter and/or DeepSeek key for LLM runs; never commit .env
 make check               # Go fmt/vet/test + Python lint/tests + schema validation
 make demo                # spec §4.10 on real nodes in Docker: the owner goes offline, the asker holds
 ```
@@ -73,6 +73,36 @@ curl -X POST localhost:8082/decide -d '{"item":"flag:new_refund_flow","version":
 make down
 ```
 
+## Running with real LLMs
+
+Tests and `make demo` never call a model. Only `make sq1`, and the live runner with a `model` set, do. There are two routes; **the model id in the config decides which one a call takes** (D23):
+
+| | DeepSeek's own API | OpenRouter |
+|---|---|---|
+| Model ids | `deepseek-api/<id>`, e.g. `deepseek-api/deepseek-flash`, `deepseek-api/deepseek-v4-pro` | anything else, e.g. `google/gemma-4-31b-it:free` |
+| Key in `.env` | `DEEPSEEK_API_KEY` | `OPENROUTER_API_KEY` |
+| Cost | paid, billed to the group's DeepSeek account (a pilot costs cents) | free with `:free` ids (D22) |
+| Config setting | needs `"allow_paid": true` | nothing extra |
+| Config file | `experiments/sq1-pilot.json` (default) | `experiments/sq1-pilot-openrouter.json` |
+
+**Setup:** `cp .env.example .env` and fill in the key for the route you use. Ask Jay for the keys; they are shared privately, never committed.
+
+**Switch by picking the config:**
+
+```sh
+make sq1 && make eval                                                    # DeepSeek (default)
+make sq1 SQ1=sq1-pilot-openrouter && make eval RUN=sq1-pilot-openrouter  # free Google models via OpenRouter
+```
+
+To change models, edit `models` in the config, or copy it to a new `experiments/sq1-<name>.json`. Each config writes to its own `results/<name>/`, so runs on different routes never mix. A config can mix both kinds of ids.
+
+**Good to know:**
+- **Free-only by default.** A paid OpenRouter id, or any `deepseek-api/` id, is refused unless the config sets `"allow_paid": true` (D22). The runner checks every model before the first call.
+- **Free models can be busy.** Free OpenRouter models share an upstream quota and sometimes answer 429/503. Retries help with short bursts. If a run stops, rerun it: answers are cached in `results/llm-cache/`, so it continues where it stopped and finished calls cost nothing.
+- **Google models on OpenRouter** use the group's Google AI Studio key, stored in OpenRouter's BYOK settings, not in `.env`.
+- **DeepSeek names models by alias** and can update the model behind one. Every call records the model id that answered (`calls.jsonl`); do final runs in one short window. DeepSeek doesn't report cost per call, so `cost_usd` is `null` there.
+- Details: [`py/privstatus/runner/README.md`](py/privstatus/runner/README.md), D14, D22, D23 in [`docs/decisions.md`](docs/decisions.md).
+
 ## Commands
 
 | Command | Does |
@@ -84,7 +114,7 @@ make down
 | `make sim [EXP=name]` | simulator sweeps (`experiments/sq2-*`, `sq3-*`) → `results/*.csv` + summary |
 | `make figures` | SQ3 main figure and tables → `results/figures/` |
 | `make scenarios` | build `scenarios/*.yaml` into repos, tickets and chats → `build/` |
-| `make sq1 [SCRIPTED=1]` | SQ1 run: every source on every scenario (LLM, or scripted without a key) |
+| `make sq1 [SQ1=name] [SCRIPTED=1]` | SQ1 run: every source on every scenario (LLM, or scripted without a key). `sq1-pilot` uses DeepSeek's API, `sq1-pilot-openrouter` free Google models on OpenRouter |
 | `make eval [RUN=name] [EXPORT=1]` | evaluate an SQ1 or live run; `EXPORT=1` writes simulator configs with the measured rates |
 
 ## Reproduce the results
@@ -102,7 +132,8 @@ Needs: `uv`, Docker (Go runs in the `golang:1.23` image if it isn't installed), 
 | SQ3: message loss with an early ask (exploratory) | `make sim EXP=sq3-loss-early` | printed summary | D21 |
 | Live run on real nodes (spec §4.10, all five approaches) | `make demo`, then `make eval RUN=live-demo` | `results/live-demo/` | D17, D21 |
 | SQ1 pipeline without an LLM | `make sq1 SCRIPTED=1` then `make eval` | `results/sq1-pilot/` | D16 |
-| SQ1 pilot with real models | fill in `models` in `experiments/sq1-pilot.json`, then `make sq1` and `make eval` | `results/sq1-pilot/` (answers, claims, decisions, calls with exact model ids) | D14, D16 |
+| SQ1 pilot with real models (DeepSeek API) | `make sq1` and `make eval` (needs `DEEPSEEK_API_KEY`) | `results/sq1-pilot/` (answers, claims, decisions, calls with exact model ids) | D16, D23 |
+| SQ1 pilot with real models (OpenRouter, free Google models) | `make sq1 SQ1=sq1-pilot-openrouter` and `make eval RUN=sq1-pilot-openrouter` (needs `OPENROUTER_API_KEY`) | `results/sq1-pilot-openrouter/` | D14, D16, D22 |
 | Simulator with measured SQ1 rates | `make eval EXPORT=1`, then `make sim EXP=sq2-sq1-pilot-<model>` | `experiments/sq2-sq1-pilot-<model>.json`, results as above | D18 |
 
 `make sim` with no `EXP` runs every `sq2-*` and `sq3-*` config; each one takes a few seconds. `make figures` fills the privacy column from `results/sq1-pilot` once that run has been evaluated (`SQ1=<run>` for another run); until then the column says so.

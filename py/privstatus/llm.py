@@ -1,15 +1,19 @@
-"""LLM calls through OpenRouter (D14): one prompt in, one validated JSON answer out.
+"""LLM calls: one prompt in, one validated JSON answer out.
 
-    llm = OpenRouterLLM("some/model-id")
+    llm = ApiLLM("some/model-id")
     answer, call = llm.ask(system, user, StatusAnswer)
 
 - The answer schema is sent as response_format and repeated in the prompt, since
   not every model enforces it. The reply is validated with Pydantic; if it is
   invalid, the model gets the error and one more try.
+- Where a call goes: through OpenRouter (D14), except model ids starting with
+  "deepseek-api/", which go straight to DeepSeek's own API and are billed to
+  our DeepSeek account (D23).
 - Free models only (D22): a model id must end in ":free" unless the run's
   config sets allow_paid. Rate-limited calls (429) are retried with backoff.
-- Every call returns a CallRecord: the exact model id and provider OpenRouter
-  used, tokens and cost.
+- Every call returns a CallRecord: the exact model id and provider that
+  answered, tokens and cost (OpenRouter reports cost; DeepSeek doesn't, so
+  direct calls record cost_usd as None).
 - Answers are cached on disk, keyed by everything that goes into the call
   (including `repeat`, so repeats are separate samples). Reruns are free and
   give the same records.
@@ -36,12 +40,30 @@ CACHE_DIR = RESULTS_DIR / "llm-cache"
 
 
 @dataclass(frozen=True)
+class Api:
+    """Where calls for a model id go."""
+
+    name: str
+    base_url: str
+    key_env: str
+    prefix: str = ""  # model ids with this prefix use this API; it's removed before the call
+
+
+OPENROUTER = Api("OpenRouter", BASE_URL, "OPENROUTER_API_KEY")
+DEEPSEEK = Api("DeepSeek", "https://api.deepseek.com", "DEEPSEEK_API_KEY", "deepseek-api/")  # D23
+
+
+def api_for(model: str) -> Api:
+    return DEEPSEEK if model.startswith(DEEPSEEK.prefix) else OPENROUTER
+
+
+@dataclass(frozen=True)
 class CallRecord:
     """What one ask() did. Written next to every run's results."""
 
     key: str  # cache key (hash of the request)
     model_requested: str
-    model: str  # exact model id OpenRouter reports
+    model: str  # exact model id the API reports
     provider: str  # host that served it
     temperature: float
     repeat: int
@@ -49,7 +71,7 @@ class CallRecord:
     cached: bool
     input_tokens: int
     output_tokens: int
-    cost_usd: float
+    cost_usd: float | None  # None: the API doesn't report cost (DeepSeek direct, D23)
 
     def to_json(self) -> dict[str, Any]:
         return asdict(self)
@@ -97,12 +119,12 @@ def schema_prompt(schema: type[pydantic.BaseModel]) -> str:
     )
 
 
-class OpenRouterLLM:
+class ApiLLM:
     def __init__(
         self,
         model: str,
         temperature: float = 0.0,
-        max_tokens: int = 600,
+        max_tokens: int = 1500,  # room for reasoning models' hidden thinking (D22)
         providers: list[str] | None = None,  # pin hosts for final runs (D14)
         allow_paid: bool = False,  # D22: free models only unless set
         cache_dir: Path = CACHE_DIR,
@@ -110,6 +132,7 @@ class OpenRouterLLM:
     ):
         check_free(model, allow_paid)
         self.model = model
+        self.api = api_for(model)
         self.temperature = temperature
         self.max_tokens = max_tokens
         self.providers = providers
@@ -122,12 +145,14 @@ class OpenRouterLLM:
             import openai
 
             load_env()
-            key = os.environ.get("OPENROUTER_API_KEY")
+            key = os.environ.get(self.api.key_env)
             if not key:
                 raise RuntimeError(
-                    "OPENROUTER_API_KEY is not set (put it in .env, see .env.example)"
+                    f"{self.api.key_env} is not set (put it in .env, see .env.example)"
                 )
-            self._client = openai.OpenAI(api_key=key, base_url=BASE_URL, max_retries=MAX_RETRIES)
+            self._client = openai.OpenAI(
+                api_key=key, base_url=self.api.base_url, max_retries=MAX_RETRIES
+            )
         return self._client
 
     def ask[T: pydantic.BaseModel](
@@ -175,12 +200,12 @@ class OpenRouterLLM:
             key=key,
             model_requested=self.model,
             model=reply.model or self.model,
-            provider=str(getattr(reply, "provider", None) or ""),
+            provider=str(getattr(reply, "provider", None) or self.api.name),
             temperature=self.temperature,
             repeat=repeat,
             attempts=attempt,
             cached=False,
-            **usage,
+            **usage | ({"cost_usd": None} if self.api is DEEPSEEK else {}),
         )
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         path.write_text(
@@ -197,6 +222,16 @@ class OpenRouterLLM:
         return answer, record
 
     def _create(self, messages: list[dict], schema: type[pydantic.BaseModel]) -> Any:
+        if self.api is DEEPSEEK:
+            # DeepSeek's API takes plain JSON mode only; the schema is in the prompt
+            # and the answer is validated as usual. No OpenRouter routing options.
+            return self.client.chat.completions.create(
+                model=self.model.removeprefix(DEEPSEEK.prefix),
+                messages=messages,
+                temperature=self.temperature,
+                max_tokens=self.max_tokens,
+                response_format={"type": "json_object"},
+            )
         extra: dict[str, Any] = {"usage": {"include": True}}
         if self.providers:
             extra["provider"] = {"order": self.providers, "allow_fallbacks": False}

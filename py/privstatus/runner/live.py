@@ -47,7 +47,7 @@ from privstatus.assistants.views import (
     owner_view,
     told_view,
 )
-from privstatus.llm import OpenRouterLLM
+from privstatus.llm import ApiLLM
 from privstatus.paths import BUILD_DIR, REPO_ROOT, RESULTS_DIR, SCENARIOS_DIR
 from privstatus.records import Assistant, Decision, Record, Scenario, Trigger
 from privstatus.runner.sq1 import git_commit, questions
@@ -235,7 +235,7 @@ def run_scenario(s: Scenario, cfg: LiveConfig, out: Path, build_dir: Path) -> li
     root = build(s, build_dir / cfg.name, cfg.seed, SCENARIOS_DIR)
     visible = load_visible(root)
     if cfg.model:
-        llm = OpenRouterLLM(cfg.model, temperature=0.0, allow_paid=cfg.allow_paid)
+        llm = ApiLLM(cfg.model, temperature=0.0, allow_paid=cfg.allow_paid)
         owner, colleague = LLMOwner(llm), LLMColleague(llm)
         asker = LLMAsking(llm, now=datetime.now(UTC))
     else:

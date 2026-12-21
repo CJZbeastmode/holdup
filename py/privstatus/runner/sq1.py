@@ -36,7 +36,7 @@ from privstatus.assistants.views import (
     owner_view,
     told_view,
 )
-from privstatus.llm import InvalidAnswer, OpenRouterLLM, check_free
+from privstatus.llm import ApiLLM, InvalidAnswer, check_free
 from privstatus.paths import BUILD_DIR, REPO_ROOT, RESULTS_DIR, SCENARIOS_DIR
 from privstatus.records import Claim, Decision, Record, Scenario, Trigger
 from privstatus.scenarios.build import BUILDER_VERSION, build, load_scenario
@@ -47,7 +47,7 @@ T0 = datetime(2026, 12, 1, 9, tzinfo=UTC)  # simulated "now" for every claim and
 
 class SQ1Config(Record):
     name: str
-    models: list[str]  # OpenRouter model ids (D14); fill in before a real run
+    models: list[str]  # OpenRouter ids (D14), or deepseek-api/<id> (D23); fill in before a real run
     scenarios: list[str] = []  # empty = every file in scenarios/
     triggers: list[Trigger] = ["status_change", "going_offline"]
     repeats: Annotated[int, Field(ge=1)] = 3
@@ -219,7 +219,7 @@ def run(
     build_dir: Path = BUILD_DIR,
     llm_factory: Any = None,
 ) -> Path:
-    """Run the whole config. llm_factory(model, cfg) → LLM; defaults to OpenRouterLLM."""
+    """Run the whole config. llm_factory(model, cfg) → LLM; defaults to ApiLLM."""
     models = ["scripted"] if scripted else cfg.models
     if not models:
         raise SystemExit(f"{cfg.name}: no models in the config (fill in OpenRouter model ids)")
@@ -256,7 +256,7 @@ def run(
 
     rec = Recorder(out)
     make_llm = llm_factory or (
-        lambda m, c: OpenRouterLLM(m, c.temperature, providers=c.providers, allow_paid=c.allow_paid)
+        lambda m, c: ApiLLM(m, c.temperature, providers=c.providers, allow_paid=c.allow_paid)
     )
     for model in models:
         llm = None if scripted else make_llm(model, cfg)

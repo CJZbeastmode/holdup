@@ -6,9 +6,19 @@ Asks every source about every scenario and records the raw answers. No Go nodes:
 
 ```sh
 make sq1 SCRIPTED=1          # scripted assistants: no LLM, no key, checks the pipeline
-make sq1                     # experiments/sq1-pilot.json with real models (OPENROUTER_API_KEY in .env)
+make sq1                     # experiments/sq1-pilot.json: DeepSeek's own API (DEEPSEEK_API_KEY)
+make sq1 SQ1=sq1-pilot-openrouter   # free Google models through OpenRouter (OPENROUTER_API_KEY)
 make sq1 SQ1=sq1-something   # another config
 ```
+
+**Switching API.** The model id decides where a call goes (`ApiLLM.api`, D23):
+
+| Model id | Goes to | Key in `.env` | Billing |
+|---|---|---|---|
+| `deepseek-api/<id>`, e.g. `deepseek-api/deepseek-flash` | DeepSeek's API | `DEEPSEEK_API_KEY` | DeepSeek account; needs `allow_paid` |
+| anything else, e.g. `google/gemma-4-31b-it:free` | OpenRouter | `OPENROUTER_API_KEY` | free with `:free` (D22); Google models use our Google AI Studio key in OpenRouter (BYOK) |
+
+Each config writes to `results/<name>/`, so runs on different APIs don't mix. Evaluate with `make eval RUN=<name>`. A config can mix both kinds of ids.
 
 ### Config
 
@@ -17,7 +27,7 @@ make sq1 SQ1=sq1-something   # another config
 ```json
 {
   "name": "sq1-pilot",
-  "models": ["google/gemma-4-31b-it:free", "z-ai/glm-5.3:free"],
+  "models": ["deepseek-api/deepseek-flash", "deepseek-api/deepseek-v4-pro"],
   "scenarios": [],
   "triggers": ["status_change", "going_offline"],
   "repeats": 3,
@@ -25,11 +35,11 @@ make sq1 SQ1=sq1-something   # another config
   "seed": 0,
   "claim_ttl_hours": 168,
   "providers": null,
-  "allow_paid": false
+  "allow_paid": true
 }
 ```
 
-- `models`: OpenRouter model ids (D14). Empty means the run refuses to start (except `--scripted`).
+- `models`: OpenRouter model ids (D14), or `deepseek-api/<id>` for DeepSeek's own API (D23, needs `DEEPSEEK_API_KEY` and `allow_paid`). Empty means the run refuses to start (except `--scripted`).
 - `scenarios`: empty = every file in `scenarios/`.
 - `repeats`: samples per scenario and model. Each repeat is cached separately.
 - `providers`: pin OpenRouter hosts for final runs, so the same model is always served by the same host.
