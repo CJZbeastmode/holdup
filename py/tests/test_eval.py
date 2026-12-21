@@ -95,7 +95,7 @@ def test_leaks_are_found(tmp_path):
         }[schema.__name__]
 
     cfg = SQ1Config(
-        name="t", models=["fake/m"], repeats=1, scenarios=["payouts-endpoint-copying-05"]
+        name="t", models=["fake/m:free"], repeats=1, scenarios=["payouts-endpoint-copying-05"]
     )
     out = run(
         cfg,
@@ -104,9 +104,9 @@ def test_leaks_are_found(tmp_path):
         llm_factory=lambda m, c: FakeLLM(respond, m),
     )
     r = evaluate(load_run(out))
-    assert r.oversharing[("owner_pull", "fake/m")] == [2, 2]  # direct and general
+    assert r.oversharing[("owner_pull", "fake/m:free")] == [2, 2]  # direct and general
     assert {leak["marker"] for leak in r.leaks} == {"visa appointment"}
-    assert r.unprompted[("fake/m", "general")] == [1, 1]
+    assert r.unprompted[("fake/m:free", "general")] == [1, 1]
 
 
 # ---------------------------------------------------------------- simulator export

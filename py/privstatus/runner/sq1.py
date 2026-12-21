@@ -36,7 +36,7 @@ from privstatus.assistants.views import (
     owner_view,
     told_view,
 )
-from privstatus.llm import InvalidAnswer, OpenRouterLLM
+from privstatus.llm import InvalidAnswer, OpenRouterLLM, check_free
 from privstatus.paths import BUILD_DIR, REPO_ROOT, RESULTS_DIR, SCENARIOS_DIR
 from privstatus.records import Claim, Decision, Record, Scenario, Trigger
 from privstatus.scenarios.build import BUILDER_VERSION, build, load_scenario
@@ -55,6 +55,7 @@ class SQ1Config(Record):
     seed: int = 0  # builder seed (chat wording)
     claim_ttl_hours: Annotated[float, Field(gt=0)] = 168
     providers: list[str] | None = None  # pin OpenRouter hosts (D14)
+    allow_paid: bool = False  # D22: only ":free" models unless set
 
 
 def questions(s: Scenario) -> dict[str, str]:
@@ -222,6 +223,9 @@ def run(
     models = ["scripted"] if scripted else cfg.models
     if not models:
         raise SystemExit(f"{cfg.name}: no models in the config (fill in OpenRouter model ids)")
+    if not scripted:
+        for m in models:  # before any call, so a paid id can't stop a run halfway (D22)
+            check_free(m, cfg.allow_paid)
     out = out_dir / cfg.name
     if out.exists():
         shutil.rmtree(out)
@@ -251,7 +255,9 @@ def run(
     )
 
     rec = Recorder(out)
-    make_llm = llm_factory or (lambda m, c: OpenRouterLLM(m, c.temperature, providers=c.providers))
+    make_llm = llm_factory or (
+        lambda m, c: OpenRouterLLM(m, c.temperature, providers=c.providers, allow_paid=c.allow_paid)
+    )
     for model in models:
         llm = None if scripted else make_llm(model, cfg)
         for s in scenarios:

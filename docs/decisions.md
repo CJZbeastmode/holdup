@@ -363,6 +363,24 @@ A dated log of project decisions. Newest at the bottom. This becomes the method 
 
 ---
 
+## D22 — Free models only by default
+- **Date:** 2026-12-21
+- **Status:** accepted
+- **Agreed by:** Jay (to confirm with group)
+- **Decision:** every LLM run uses OpenRouter's free model variants (model ids ending in `:free`). `OpenRouterLLM` refuses any other id, and the SQ1 runner checks all models before the first call. A run that really needs a paid model sets `"allow_paid": true` in its config; the flag is stored in `run.json` with the rest of the config, so it shows up in the results.
+- **Pilot models:** `google/gemma-4-31b-it:free` (smaller) and `z-ai/glm-5.3:free` (stronger), both open-weight. Chosen from OpenRouter's model list on 2026-12-21: open-weight models whose free variant accepts `response_format`. Moving aliases (ids starting with `~`) are avoided because they change the model under the same id.
+- **Why:**
+  - The group can run and repeat experiments without anyone paying per call, and nobody can run up the shared key by mistake.
+  - It keeps D14 (one client, one key, OpenRouter) unchanged; only the choice of models is limited.
+- **Watch out:**
+  - **Rate limits.** Free variants are limited per minute and per day; the daily limit is higher once the account has bought some credits (those credits aren't spent on free models). Check the current numbers on OpenRouter. The client retries 429 answers with backoff (`MAX_RETRIES`); a daily limit stops the run, and because answers are cached, rerunning the same config the next day continues where it stopped.
+  - **Data policy.** Free endpoints may log prompts or use them for training, and the account's privacy settings must allow that. This is fine only because our prompts are synthetic (no real repos or chats; AGENTS.md). Never send anything else through them.
+  - **Free variants can change or disappear.** Record the exact model id and provider per call (D14, `calls.jsonl`); if a variant is gone before the final runs, pick a new pair and log it here.
+  - **Provider pinning** (`providers`) may have fewer hosts to choose from for free variants.
+- **Affects:** `py/privstatus/llm.py`, `py/privstatus/runner/sq1.py`, `py/privstatus/runner/live.py`, `experiments/sq1-pilot.json`.
+
+---
+
 ## Open questions
 
 Not decided yet. Move an item into a numbered entry once the group decides it.

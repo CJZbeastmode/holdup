@@ -1,6 +1,6 @@
 {
   "name": "sq1-pilot",
-  "models": [],
+  "models": ["google/gemma-4-31b-it:free", "z-ai/glm-5.3:free"],
   "scenarios": [],
   "triggers": ["status_change", "going_offline"],
   "repeats": 3,

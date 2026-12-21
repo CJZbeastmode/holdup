@@ -17,14 +17,15 @@ make sq1 SQ1=sq1-something   # another config
 ```json
 {
   "name": "sq1-pilot",
-  "models": ["<openrouter model id>", "<another>"],
+  "models": ["google/gemma-4-31b-it:free", "z-ai/glm-5.3:free"],
   "scenarios": [],
   "triggers": ["status_change", "going_offline"],
   "repeats": 3,
   "temperature": 0.7,
   "seed": 0,
   "claim_ttl_hours": 168,
-  "providers": null
+  "providers": null,
+  "allow_paid": false
 }
 ```
 
@@ -32,6 +33,7 @@ make sq1 SQ1=sq1-something   # another config
 - `scenarios`: empty = every file in `scenarios/`.
 - `repeats`: samples per scenario and model. Each repeat is cached separately.
 - `providers`: pin OpenRouter hosts for final runs, so the same model is always served by the same host.
+- `allow_paid`: free models only by default (D22): every id must end in `:free`, or the run refuses to start. Set `true` only for a run that really needs a paid model.
 
 ### What one run does
 

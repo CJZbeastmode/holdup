@@ -63,6 +63,7 @@ class LiveConfig(Record):
     rules: list[str] = ["R1", "R2", "R3", "R4", "R5"]  # protocol runs
     k: Annotated[int, Field(ge=1)] = 1
     model: str | None = None  # OpenRouter model id; None = scripted assistants
+    allow_paid: bool = False  # D22: only ":free" models unless set
     triggers: list[Trigger] = ["status_change", "going_offline"]
     online_s: Annotated[float, Field(ge=0)] = 2  # owner online after pushing
     wait_s: Annotated[float, Field(gt=0)] = 15  # max wait for the claim to reach the asker
@@ -234,7 +235,7 @@ def run_scenario(s: Scenario, cfg: LiveConfig, out: Path, build_dir: Path) -> li
     root = build(s, build_dir / cfg.name, cfg.seed, SCENARIOS_DIR)
     visible = load_visible(root)
     if cfg.model:
-        llm = OpenRouterLLM(cfg.model, temperature=0.0)
+        llm = OpenRouterLLM(cfg.model, temperature=0.0, allow_paid=cfg.allow_paid)
         owner, colleague = LLMOwner(llm), LLMColleague(llm)
         asker = LLMAsking(llm, now=datetime.now(UTC))
     else:

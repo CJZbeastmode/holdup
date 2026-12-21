@@ -6,6 +6,8 @@
 - The answer schema is sent as response_format and repeated in the prompt, since
   not every model enforces it. The reply is validated with Pydantic; if it is
   invalid, the model gets the error and one more try.
+- Free models only (D22): a model id must end in ":free" unless the run's
+  config sets allow_paid. Rate-limited calls (429) are retried with backoff.
 - Every call returns a CallRecord: the exact model id and provider OpenRouter
   used, tokens and cost.
 - Answers are cached on disk, keyed by everything that goes into the call
@@ -28,6 +30,8 @@ import pydantic
 from privstatus.paths import REPO_ROOT, RESULTS_DIR
 
 BASE_URL = "https://openrouter.ai/api/v1"
+FREE_SUFFIX = ":free"  # OpenRouter's free variant of a model (D22)
+MAX_RETRIES = 6  # free models are rate-limited per minute; the SDK backs off between tries
 CACHE_DIR = RESULTS_DIR / "llm-cache"
 
 
@@ -59,6 +63,18 @@ class LLM(Protocol):
     ) -> tuple[T, CallRecord]: ...
 
 
+class PaidModel(ValueError):
+    """A paid model was requested without allow_paid (D22)."""
+
+
+def check_free(model: str, allow_paid: bool = False) -> None:
+    if not allow_paid and not model.endswith(FREE_SUFFIX):
+        raise PaidModel(
+            f"{model!r} is not a free model. Use its {FREE_SUFFIX!r} variant, "
+            "or set allow_paid in the config (D22)."
+        )
+
+
 class InvalidAnswer(Exception):
     """The model's reply didn't match the schema, twice."""
 
@@ -88,9 +104,11 @@ class OpenRouterLLM:
         temperature: float = 0.0,
         max_tokens: int = 600,
         providers: list[str] | None = None,  # pin hosts for final runs (D14)
+        allow_paid: bool = False,  # D22: free models only unless set
         cache_dir: Path = CACHE_DIR,
         client: Any = None,  # an openai.OpenAI; injected in tests
     ):
+        check_free(model, allow_paid)
         self.model = model
         self.temperature = temperature
         self.max_tokens = max_tokens
@@ -109,7 +127,7 @@ class OpenRouterLLM:
                 raise RuntimeError(
                     "OPENROUTER_API_KEY is not set (put it in .env, see .env.example)"
                 )
-            self._client = openai.OpenAI(api_key=key, base_url=BASE_URL)
+            self._client = openai.OpenAI(api_key=key, base_url=BASE_URL, max_retries=MAX_RETRIES)
         return self._client
 
     def ask[T: pydantic.BaseModel](
