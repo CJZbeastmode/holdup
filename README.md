@@ -73,6 +73,36 @@ curl -X POST localhost:8082/decide -d '{"item":"flag:new_refund_flow","version":
 make down
 ```
 
+## Running with real LLMs
+
+Tests and `make demo` never call a model. Only `make sq1`, and the live runner with a `model` set, do. There are two routes; **the model id in the config decides which one a call takes** (D23):
+
+| | DeepSeek's own API | OpenRouter |
+|---|---|---|
+| Model ids | `deepseek-api/<id>`, e.g. `deepseek-api/deepseek-flash`, `deepseek-api/deepseek-v4-pro` | anything else, e.g. `google/gemma-4-31b-it:free` |
+| Key in `.env` | `DEEPSEEK_API_KEY` | `OPENROUTER_API_KEY` |
+| Cost | paid, billed to the group's DeepSeek account (a pilot costs cents) | free with `:free` ids (D22) |
+| Config setting | needs `"allow_paid": true` | nothing extra |
+| Config file | `experiments/sq1-pilot.json` (default) | `experiments/sq1-pilot-openrouter.json` |
+
+**Setup:** `cp .env.example .env` and fill in the key for the route you use. Ask Jay for the keys; they are shared privately, never committed.
+
+**Switch by picking the config:**
+
+```sh
+make sq1 && make eval                                                    # DeepSeek (default)
+make sq1 SQ1=sq1-pilot-openrouter && make eval RUN=sq1-pilot-openrouter  # free Google models via OpenRouter
+```
+
+To change models, edit `models` in the config, or copy it to a new `experiments/sq1-<name>.json`. Each config writes to its own `results/<name>/`, so runs on different routes never mix. A config can mix both kinds of ids.
+
+**Good to know:**
+- **Free-only by default.** A paid OpenRouter id, or any `deepseek-api/` id, is refused unless the config sets `"allow_paid": true` (D22). The runner checks every model before the first call.
+- **Free models can be busy.** Free OpenRouter models share an upstream quota and sometimes answer 429/503. Retries help with short bursts. If a run stops, rerun it: answers are cached in `results/llm-cache/`, so it continues where it stopped and finished calls cost nothing.
+- **Google models on OpenRouter** use the group's Google AI Studio key, stored in OpenRouter's BYOK settings, not in `.env`.
+- **DeepSeek names models by alias** and can update the model behind one. Every call records the model id that answered (`calls.jsonl`); do final runs in one short window. DeepSeek doesn't report cost per call, so `cost_usd` is `null` there.
+- Details: [`py/privstatus/runner/README.md`](py/privstatus/runner/README.md), D14, D22, D23 in [`docs/decisions.md`](docs/decisions.md).
+
 ## Commands
 
 | Command | Does |
