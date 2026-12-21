@@ -59,7 +59,9 @@ sim:
 scenarios:
 	cd py && uv run python -m privstatus.scenarios $(IDS)
 
-# SQ1 run with real models (needs OPENROUTER_API_KEY in .env), or SCRIPTED=1 without.
+# SQ1 run with real models, or SCRIPTED=1 without. Which API: the config's model ids (D23).
+#   make sq1                              DeepSeek's own API (DEEPSEEK_API_KEY)
+#   make sq1 SQ1=sq1-pilot-openrouter     OpenRouter, free Google models (OPENROUTER_API_KEY)
 SQ1 ?= sq1-pilot
 sq1:
 	cd py && uv run python -m privstatus.runner.sq1 ../experiments/$(SQ1).json $(if $(SCRIPTED),--scripted)

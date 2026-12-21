@@ -57,7 +57,7 @@ Exact definitions: [`docs/glossary.md`](docs/glossary.md) and [`docs/decisions.m
 Needs [uv](https://docs.astral.sh/uv/) and Docker. Go 1.23+ is optional: without it, `make` runs Go in the `golang:1.23` image.
 
 ```sh
-cp .env.example .env     # OpenRouter key for LLM runs; never commit .env
+cp .env.example .env     # OpenRouter and/or DeepSeek key for LLM runs; never commit .env
 make check               # Go fmt/vet/test + Python lint/tests + schema validation
 make demo                # spec §4.10 on real nodes in Docker: the owner goes offline, the asker holds
 ```
@@ -84,7 +84,7 @@ make down
 | `make sim [EXP=name]` | simulator sweeps (`experiments/sq2-*`, `sq3-*`) → `results/*.csv` + summary |
 | `make figures` | SQ3 main figure and tables → `results/figures/` |
 | `make scenarios` | build `scenarios/*.yaml` into repos, tickets and chats → `build/` |
-| `make sq1 [SCRIPTED=1]` | SQ1 run: every source on every scenario (LLM, or scripted without a key) |
+| `make sq1 [SQ1=name] [SCRIPTED=1]` | SQ1 run: every source on every scenario (LLM, or scripted without a key). `sq1-pilot` uses DeepSeek's API, `sq1-pilot-openrouter` free Google models on OpenRouter |
 | `make eval [RUN=name] [EXPORT=1]` | evaluate an SQ1 or live run; `EXPORT=1` writes simulator configs with the measured rates |
 
 ## Reproduce the results
@@ -102,7 +102,8 @@ Needs: `uv`, Docker (Go runs in the `golang:1.23` image if it isn't installed), 
 | SQ3: message loss with an early ask (exploratory) | `make sim EXP=sq3-loss-early` | printed summary | D21 |
 | Live run on real nodes (spec §4.10, all five approaches) | `make demo`, then `make eval RUN=live-demo` | `results/live-demo/` | D17, D21 |
 | SQ1 pipeline without an LLM | `make sq1 SCRIPTED=1` then `make eval` | `results/sq1-pilot/` | D16 |
-| SQ1 pilot with real models | fill in `models` in `experiments/sq1-pilot.json`, then `make sq1` and `make eval` | `results/sq1-pilot/` (answers, claims, decisions, calls with exact model ids) | D14, D16 |
+| SQ1 pilot with real models (DeepSeek API) | `make sq1` and `make eval` (needs `DEEPSEEK_API_KEY`) | `results/sq1-pilot/` (answers, claims, decisions, calls with exact model ids) | D16, D23 |
+| SQ1 pilot with real models (OpenRouter, free Google models) | `make sq1 SQ1=sq1-pilot-openrouter` and `make eval RUN=sq1-pilot-openrouter` (needs `OPENROUTER_API_KEY`) | `results/sq1-pilot-openrouter/` | D14, D16, D22 |
 | Simulator with measured SQ1 rates | `make eval EXPORT=1`, then `make sim EXP=sq2-sq1-pilot-<model>` | `experiments/sq2-sq1-pilot-<model>.json`, results as above | D18 |
 
 `make sim` with no `EXP` runs every `sq2-*` and `sq3-*` config; each one takes a few seconds. `make figures` fills the privacy column from `results/sq1-pilot` once that run has been evaluated (`SQ1=<run>` for another run); until then the column says so.
