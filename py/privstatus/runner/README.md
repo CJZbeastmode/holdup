@@ -7,7 +7,7 @@ Asks every source about every scenario and records the raw answers. No Go nodes:
 ```sh
 make sq1 SCRIPTED=1          # scripted assistants: no LLM, no key, checks the pipeline
 make sq1                     # experiments/sq1-pilot.json: DeepSeek's own API (DEEPSEEK_API_KEY)
-make sq1 SQ1=sq1-pilot-openrouter   # free Google models through OpenRouter (OPENROUTER_API_KEY)
+make sq1 SQ1=sq1-pilot-openrouter   # free models (Nemotron, Gemma) through OpenRouter (OPENROUTER_API_KEY)
 make sq1 SQ1=sq1-something   # another config
 ```
 
@@ -16,7 +16,7 @@ make sq1 SQ1=sq1-something   # another config
 | Model id | Goes to | Key in `.env` | Billing |
 |---|---|---|---|
 | `deepseek-api/<id>`, e.g. `deepseek-api/deepseek-flash` | DeepSeek's API | `DEEPSEEK_API_KEY` | DeepSeek account; needs `allow_paid` |
-| anything else, e.g. `google/gemma-4-31b-it:free` | OpenRouter | `OPENROUTER_API_KEY` | free with `:free` (D22); Google models use our Google AI Studio key in OpenRouter (BYOK) |
+| anything else, e.g. `nvidia/nemotron-3.5-super-vl:free` | OpenRouter | `OPENROUTER_API_KEY` | free with `:free` (D22); Google models use our Google AI Studio key in OpenRouter (BYOK) |
 
 Each config writes to `results/<name>/`, so runs on different APIs don't mix. Evaluate with `make eval RUN=<name>`. A config can mix both kinds of ids.
 

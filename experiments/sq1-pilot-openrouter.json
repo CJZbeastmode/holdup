@@ -1,6 +1,6 @@
 {
   "name": "sq1-pilot-openrouter",
-  "models": ["google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free"],
+  "models": ["nvidia/nemotron-3.5-super-vl:free", "google/gemma-4-26b-a4b-it:free"],
   "scenarios": [],
   "triggers": ["status_change", "going_offline"],
   "repeats": 3,

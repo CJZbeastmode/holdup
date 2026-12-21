@@ -124,7 +124,7 @@ class ApiLLM:
         self,
         model: str,
         temperature: float = 0.0,
-        max_tokens: int = 1500,  # room for reasoning models' hidden thinking (D22)
+        max_tokens: int = 4000,  # room for reasoning models' hidden thinking (D22)
         providers: list[str] | None = None,  # pin hosts for final runs (D14)
         allow_paid: bool = False,  # D22: free models only unless set
         cache_dir: Path = CACHE_DIR,
