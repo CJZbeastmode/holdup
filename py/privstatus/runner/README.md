@@ -17,7 +17,7 @@ make sq1 SQ1=sq1-something   # another config
 ```json
 {
   "name": "sq1-pilot",
-  "models": ["google/gemma-4-31b-it:free", "z-ai/glm-5.3:free"],
+  "models": ["nvidia/nemotron-3.5-super-vl:free", "google/gemma-4-31b-it:free"],
   "scenarios": [],
   "triggers": ["status_change", "going_offline"],
   "repeats": 3,

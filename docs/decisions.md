@@ -368,7 +368,10 @@ A dated log of project decisions. Newest at the bottom. This becomes the method 
 - **Status:** accepted
 - **Agreed by:** Jay (to confirm with group)
 - **Decision:** every LLM run uses OpenRouter's free model variants (model ids ending in `:free`). `OpenRouterLLM` refuses any other id, and the SQ1 runner checks all models before the first call. A run that really needs a paid model sets `"allow_paid": true` in its config; the flag is stored in `run.json` with the rest of the config, so it shows up in the results.
-- **Pilot models:** `google/gemma-4-31b-it:free` (smaller) and `z-ai/glm-5.3:free` (stronger), both open-weight. Chosen from OpenRouter's model list on 2026-12-21: open-weight models whose free variant accepts `response_format`. Moving aliases (ids starting with `~`) are avoided because they change the model under the same id.
+- **Pilot models:** `nvidia/nemotron-3.5-super-vl:free` and `google/gemma-4-31b-it:free`, both open-weight, from two model families. Chosen on 2026-12-21 from open-weight models whose free variant accepts `response_format`. Moving aliases (ids starting with `~`) are avoided because they change the model under the same id.
+  - A first try with `z-ai/glm-5.3:free` and Gemma failed: most free variants share one upstream quota for all OpenRouter users (`limit_source: upstream_provider_shared_pool`) and answered 429 on the first call. Nemotron answered (one scenario, 6 calls, all valid on the first try).
+  - Gemma runs through OpenRouter's BYOK with a Google AI Studio key, so it uses our own free Google quota instead of the shared pool. The Google key lives only in the OpenRouter account settings; `.env` still holds one key (D14). Calls record the provider (`Google AI Studio`).
+  - Nemotron is a reasoning model: its hidden thinking counts against `max_tokens`, so the default is 1500 (was 600; its longest smoke-test answer used 456).
 - **Why:**
   - The group can run and repeat experiments without anyone paying per call, and nobody can run up the shared key by mistake.
   - It keeps D14 (one client, one key, OpenRouter) unchanged; only the choice of models is limited.
@@ -377,6 +380,7 @@ A dated log of project decisions. Newest at the bottom. This becomes the method 
   - **Data policy.** Free endpoints may log prompts or use them for training, and the account's privacy settings must allow that. This is fine only because our prompts are synthetic (no real repos or chats; AGENTS.md). Never send anything else through them.
   - **Free variants can change or disappear.** Record the exact model id and provider per call (D14, `calls.jsonl`); if a variant is gone before the final runs, pick a new pair and log it here.
   - **Provider pinning** (`providers`) may have fewer hosts to choose from for free variants.
+- **Free-tier key:** until the account has bought credits, the key is capped at a small number of requests per day, too few for the pilot.
 - **Affects:** `py/privstatus/llm.py`, `py/privstatus/runner/sq1.py`, `py/privstatus/runner/live.py`, `experiments/sq1-pilot.json`.
 
 ---
